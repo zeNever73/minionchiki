@@ -1,0 +1,3007 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Миньончики — Приватный мессенджер</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            tg: {
+              bg: '#0e1621',
+              sidebar: '#17212b',
+              hover: '#202b36',
+              active: '#2b5278',
+              bubbleIn: '#182533',
+              bubbleOut: '#2b5278',
+              accent: '#5288c1',
+              star: '#f59e0b',
+              border: '#1f2c3a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      overflow: hidden;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.4); }
+
+    /* Chat wallpaper pattern */
+    .chat-wallpaper-dark {
+      background-color: #0e1621;
+      background-image: radial-gradient(rgba(82, 136, 193, 0.08) 1px, transparent 1px),
+                        radial-gradient(rgba(245, 158, 11, 0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+    }
+    .chat-wallpaper-light {
+      background-color: #dbe6f0;
+      background-image: radial-gradient(rgba(59, 130, 246, 0.12) 1px, transparent 1px),
+                        radial-gradient(rgba(245, 158, 11, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+    }
+
+    /* Video circle pulse & ring */
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.7; }
+    }
+    .circle-recording-ring {
+      animation: pulseRing 1.4s ease-in-out infinite;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-6px) scale(1.06); }
+    }
+    @keyframes giftWiggle {
+      0%, 100% { transform: rotate(-4deg) scale(1); }
+      50% { transform: rotate(4deg) scale(1.08); }
+    }
+    @keyframes giftPulseGlow {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.35)); }
+      50% { transform: scale(1.12); filter: drop-shadow(0 0 16px rgba(236, 72, 153, 0.7)); }
+    }
+    @keyframes giftBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      40% { transform: translateY(-9px) scale(1.08); }
+      60% { transform: translateY(-4px) scale(1.03); }
+    }
+    @keyframes giftPopBurst {
+      0% { transform: scale(0.75) rotate(-8deg); }
+      50% { transform: scale(1.32) rotate(6deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-140%) skewX(-20deg); }
+      100% { transform: translateX(240%) skewX(-20deg); }
+    }
+    .gift-float { animation: floatSlow 2.6s ease-in-out infinite; display: inline-block; }
+    .gift-wiggle { animation: giftWiggle 2.2s ease-in-out infinite; display: inline-block; }
+    .gift-glow { animation: giftPulseGlow 2.4s ease-in-out infinite; display: inline-block; }
+    .gift-bounce { animation: giftBounce 2s ease-in-out infinite; display: inline-block; }
+    .gift-pop { animation: giftPopBurst 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .gift-card-shine { position: relative; overflow: hidden; }
+    .gift-card-shine::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 45%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+      animation: shimmerSweep 3.4s infinite;
+      pointer-events: none;
+    }
+    @keyframes minionDance {
+      0%, 100% { transform: translateY(0) rotate(-6deg); }
+      25% { transform: translateY(-7px) rotate(6deg); }
+      50% { transform: translateY(0) rotate(6deg) scale(1.06); }
+      75% { transform: translateY(-5px) rotate(-6deg); }
+    }
+    @keyframes cauldronBubble {
+      0%, 100% { transform: scale(1) translateY(0); filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.45)); }
+      50% { transform: scale(1.09) translateY(-4px); filter: drop-shadow(0 0 16px rgba(52, 211, 153, 0.75)); }
+    }
+    @keyframes profileEntrance {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes treeGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(34, 197, 94, 0.5)); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.9)); transform: scale(1.1); }
+    }
+    .gift-minion { animation: minionDance 1.8s ease-in-out infinite; display: inline-block; }
+    .gift-cauldron { animation: cauldronBubble 2.1s ease-in-out infinite; display: inline-block; }
+    .profile-animate-in { animation: profileEntrance 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+    .yolka-streak-glow { animation: treeGlow 2.2s ease-in-out infinite; display: inline-block; }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-tg-bg text-slate-900 dark:text-slate-100 h-screen w-screen flex flex-col select-none">
+
+  <!-- Top Utility Bar: ONLY 3-lines menu & "Миньончики" -->
+  <header class="h-12 shrink-0 bg-white dark:bg-tg-sidebar border-b border-slate-200 dark:border-tg-border px-3 flex items-center gap-2.5 z-20">
+    <button id="mobileMenuBtn" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer" title="Меню">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-yellow-400 to-amber-500 flex items-center justify-center text-slate-900 font-bold text-xs shadow-sm shrink-0">
+      М
+    </div>
+    <span class="font-semibold text-sm truncate">Миньончики</span>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative">
+
+    <!-- Left Sidebar: Chats -->
+    <aside id="sidebar" class="w-full md:w-80 lg:w-84 shrink-0 bg-white dark:bg-tg-sidebar border-r border-slate-200 dark:border-tg-border flex flex-col min-h-0 absolute md:relative inset-0 z-10 transition-transform duration-200">
+      <!-- Search & Add Friend -->
+      <div class="p-3 space-y-2.5 border-b border-slate-200 dark:border-tg-border">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="chatSearchInput" type="text" placeholder="Поиск чатов и друзей..." class="w-full pl-9 pr-3 py-1.5 text-sm rounded-full bg-slate-100 dark:bg-tg-bg border border-transparent focus:border-sky-500 focus:outline-none transition" />
+          </div>
+          <button id="addFriendBtn" class="p-2 rounded-full bg-sky-500 hover:bg-sky-600 text-white transition shrink-0 cursor-pointer" title="Добавить друга (до 30)">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex items-center gap-1 text-xs font-medium">
+          <button data-filter="all" class="chat-filter-btn px-3 py-1 rounded-full bg-sky-500 text-white transition cursor-pointer">Все</button>
+          <button data-filter="group" class="chat-filter-btn px-3 py-1 rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-tg-hover transition cursor-pointer">Группы</button>
+          <button data-filter="dm" class="chat-filter-btn px-3 py-1 rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-tg-hover transition cursor-pointer">Личные</button>
+        </div>
+      </div>
+
+      <!-- Chat List -->
+      <div id="chatList" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-tg-border/40"></div>
+    </aside>
+
+    <!-- Right Area: Active Chat -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0 relative">
+      <!-- Chat Header -->
+      <div id="chatHeader" class="h-14 shrink-0 bg-white dark:bg-tg-sidebar border-b border-slate-200 dark:border-tg-border px-3 sm:px-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="backToChatsBtn" class="md:hidden p-1.5 -ml-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <div id="chatHeaderAvatar" class="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white font-semibold"></div>
+          <div class="min-w-0 cursor-pointer" id="chatHeaderInfoTrigger">
+            <h2 id="chatHeaderTitle" class="font-semibold text-sm sm:text-base truncate"></h2>
+            <p id="chatHeaderSubtitle" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="chatYolkaBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-1 transition cursor-pointer" title="Серия Ёлки (как в TikTok)">
+            <span class="yolka-streak-glow">🎄</span>
+            <span id="chatYolkaCount">1</span>
+          </button>
+          <button id="chatSendStarBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-medium flex items-center gap-1 transition cursor-pointer" title="Отправить звёзды">
+            <span>⭐</span>
+            <span class="hidden sm:inline">Звёзды</span>
+          </button>
+          <button id="chatSendGiftBtn" class="px-2.5 py-1.5 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 text-pink-600 dark:text-pink-400 text-xs font-medium flex items-center gap-1 transition cursor-pointer" title="Подарить подарок">
+            <span>🎁</span>
+            <span class="hidden sm:inline">Подарок</span>
+          </button>
+          <button id="chatProfileBtn" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover text-slate-500 dark:text-slate-400 transition cursor-pointer" title="Информация о чате / Витрина">
+            <i data-lucide="info" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pinned Banner (optional) -->
+      <div id="pinnedBanner" class="hidden bg-white/95 dark:bg-tg-sidebar/95 border-b border-slate-200 dark:border-tg-border px-4 py-1.5 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-0.5 h-6 bg-sky-500 rounded-full shrink-0"></div>
+          <div class="min-w-0">
+            <span class="font-semibold text-sky-500 block text-[11px]">Закреплённое сообщение</span>
+            <span id="pinnedText" class="text-slate-600 dark:text-slate-300 truncate block"></span>
+          </div>
+        </div>
+        <button id="closePinnedBtn" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Messages Stream -->
+      <div id="messagesContainer" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 chat-wallpaper-dark select-text"></div>
+
+      <!-- Reply Preview Bar -->
+      <div id="replyBar" class="hidden bg-white dark:bg-tg-sidebar border-t border-slate-200 dark:border-tg-border px-4 py-2 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i data-lucide="reply" class="w-4 h-4 text-sky-500 shrink-0"></i>
+          <div class="border-l-2 border-sky-500 pl-2.5 min-w-0">
+            <div id="replyAuthor" class="text-xs font-semibold text-sky-500 truncate"></div>
+            <div id="replySnippet" class="text-xs text-slate-500 dark:text-slate-400 truncate"></div>
+          </div>
+        </div>
+        <button id="cancelReplyBtn" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-tg-hover text-slate-400 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Message Composer -->
+      <div class="bg-white dark:bg-tg-sidebar border-t border-slate-200 dark:border-tg-border p-2.5 sm:p-3">
+        <div class="max-w-4xl mx-auto flex items-end gap-2">
+          <!-- Quick Emoji -->
+          <button id="quickEmojiBtn" class="p-2.5 rounded-full hover:bg-slate-100 dark:hover:bg-tg-hover text-slate-500 dark:text-slate-400 transition shrink-0 cursor-pointer" title="Быстрый эмодзи">
+            <i data-lucide="smile" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Input -->
+          <div class="flex-1 bg-slate-100 dark:bg-tg-bg rounded-2xl px-3.5 py-2 flex items-center border border-transparent focus-within:border-sky-500/60 transition">
+            <textarea id="messageInput" rows="1" placeholder="Написать сообщение..." class="w-full bg-transparent text-sm resize-none focus:outline-none max-h-28 leading-5"></textarea>
+          </div>
+
+          <!-- Video Circle Button -->
+          <button id="recordCircleBtn" class="p-2.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 transition shrink-0 cursor-pointer" title="Записать кружок">
+            <i data-lucide="video" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Send Button -->
+          <button id="sendMessageBtn" class="p-2.5 rounded-full bg-sky-500 hover:bg-sky-600 text-white transition shrink-0 shadow-sm cursor-pointer" title="Отправить">
+            <i data-lucide="send" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Emoji Picker Popover -->
+        <div id="emojiPopover" class="hidden absolute bottom-16 left-4 bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border rounded-2xl shadow-xl p-2.5 flex gap-1.5 z-30">
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">😂</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">🔥</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">❤️</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">🎉</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">😎</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">⭐</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">🎁</button>
+          <button class="emoji-pick text-xl p-1.5 hover:bg-slate-100 dark:hover:bg-tg-hover rounded-lg cursor-pointer">🙌</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: Video Circle Recorder -->
+  <div id="circleModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-3xl max-w-sm w-full p-6 flex flex-col items-center text-center shadow-2xl border border-slate-200 dark:border-tg-border">
+      <div class="flex items-center justify-between w-full mb-4">
+        <span class="text-sm font-semibold flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+          Запись кружка
+        </span>
+        <span id="circleTimer" class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-tg-bg">00:00 / 00:30</span>
+      </div>
+
+      <!-- Circular Viewfinder -->
+      <div class="relative w-56 h-56 rounded-full overflow-hidden bg-slate-900 border-4 border-sky-500 circle-recording-ring shadow-lg mb-5 flex items-center justify-center">
+        <video id="circlePreviewVideo" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+        <canvas id="circleDemoCanvas" width="320" height="320" class="w-full h-full object-cover"></canvas>
+      </div>
+
+      <p id="circleModeHint" class="text-xs text-slate-500 dark:text-slate-400 mb-5">
+        Идёт запись с камеры...
+      </p>
+
+      <div class="flex items-center gap-3 w-full">
+        <button id="cancelCircleBtn" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-tg-bg hover:bg-slate-200 dark:hover:bg-tg-hover text-sm font-medium transition cursor-pointer">
+          Отмена
+        </button>
+        <button id="sendCircleBtn" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold transition shadow-sm cursor-pointer">
+          Отправить 🎥
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Stars Wallet -->
+  <div id="walletModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border flex flex-col max-h-[88vh]">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <h3 class="font-semibold text-base flex items-center gap-2">⭐ Кошелёк Звёзд</h3>
+        <button data-close-modal="walletModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-5">
+        <!-- Balance Card -->
+        <div class="rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 p-5 text-white shadow-md">
+          <div class="text-xs uppercase tracking-wider opacity-90">Баланс (<span id="walletOwnerName"></span>)</div>
+          <div class="text-3xl font-bold mt-1 flex items-center gap-2">
+            <span>⭐</span>
+            <span id="walletBalanceNum">0</span>
+          </div>
+          <div class="text-xs opacity-90 mt-2">Тратьте звёзды на подарки друзьям или переводите напрямую в чат.</div>
+        </div>
+
+        <div class="rounded-xl bg-slate-100 dark:bg-tg-bg p-3 text-xs text-slate-500 dark:text-slate-400">
+          У всех участников равные права. Вы можете переводить звёзды друзьям или перевыставлять подарки на продажу.
+        </div>
+
+        <!-- Send Stars to Friend -->
+        <div class="bg-slate-50 dark:bg-tg-bg rounded-xl p-3.5 border border-slate-200 dark:border-tg-border space-y-2.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Перевести другу</div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="starRecipientSelect" class="rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-2.5 py-2 text-xs focus:outline-none"></select>
+            <input id="starSendAmount" type="number" min="1" max="10000" value="50" placeholder="Сумма ⭐" class="rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-2.5 py-2 text-xs focus:outline-none" />
+          </div>
+          <input id="starSendNote" type="text" placeholder="Комментарий (например: за кофе!)" class="w-full rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-2.5 py-2 text-xs focus:outline-none" />
+          <button id="confirmSendStarsBtn" class="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs transition cursor-pointer">
+            Отправить звёзды ⭐
+          </button>
+        </div>
+
+        <!-- History -->
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Последние операции</div>
+          <div id="starHistoryList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Gift Shop -->
+  <div id="shopModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border flex flex-col max-h-[90vh]">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base flex items-center gap-2">🎁 Магазин подарков</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Порадуйте друзей — подарок появится в чате и на витрине профиля</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="openUpgraderBtn" class="px-2.5 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-500 text-xs font-semibold cursor-pointer">⚗️ Апгрейдер</button>
+          <button data-close-modal="shopModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Recipient & Message -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-tg-bg p-3 rounded-xl border border-slate-200 dark:border-tg-border">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Кому подарить</label>
+            <select id="giftRecipientSelect" class="w-full rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-3 py-2 text-xs focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Подпись к подарку</label>
+            <input id="giftMessageInput" type="text" placeholder="С днём рождения! / Просто так ❤️" class="w-full rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-3 py-2 text-xs focus:outline-none" />
+          </div>
+          <label class="sm:col-span-2 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+            <input id="giftAnonCheckbox" type="checkbox" class="rounded accent-pink-500" />
+            <span>Отправить анонимно (скрыть имя отправителя)</span>
+          </label>
+        </div>
+
+        <!-- Category Filter -->
+        <div id="giftCategoryTabs" class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button data-gift-cat="all" class="gift-cat-btn px-3 py-1 rounded-full bg-pink-500 text-white font-medium cursor-pointer transition">Все (162)</button>
+          <button data-gift-cat="Бочонок" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">🪄 Ведьминский бочонок</button>
+          <button data-gift-cat="Миньоны" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">🍌 Миньоны</button>
+          <button data-gift-cat="Уют" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">Уют и еда</button>
+          <button data-gift-cat="Праздник" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">Праздник</button>
+          <button data-gift-cat="Мемный" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">Мемы</button>
+          <button data-gift-cat="Редкий" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">Редкие</button>
+          <button data-gift-cat="Люкс" class="gift-cat-btn px-3 py-1 rounded-full bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15 cursor-pointer transition">Люкс ✨</button>
+          <button data-gift-cat="resale" class="gift-cat-btn px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer transition">♻️ Перепродажа</button>
+        </div>
+
+        <!-- Catalog Grid -->
+        <div id="giftCatalogGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Profile & Gift Showcase -->
+  <div id="profileModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border flex flex-col max-h-[88vh]">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <h3 id="profileModalHeader" class="font-semibold text-base">Профиль</h3>
+        <button data-close-modal="profileModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="profileModalBody" class="p-4 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Friend (up to 30) -->
+  <div id="addFriendModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <h3 class="font-semibold text-base">Добавить друга в круг</h3>
+        <button data-close-modal="addFriendModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          В закрытом круге может быть до 30 человек. Сейчас участников: <strong id="currentMemberCountLabel">10</strong>/30.
+        </p>
+        <div>
+          <label class="block text-xs font-medium mb-1">Имя или ник</label>
+          <input id="newFriendName" type="text" placeholder="Например: Никита" class="w-full rounded-xl bg-slate-100 dark:bg-tg-bg px-3 py-2 text-sm focus:outline-none border border-transparent focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Статус / подпись</label>
+          <input id="newFriendBio" type="text" placeholder="Всегда на связи" class="w-full rounded-xl bg-slate-100 dark:bg-tg-bg px-3 py-2 text-sm focus:outline-none border border-transparent focus:border-sky-500" />
+        </div>
+        <button id="confirmAddFriendBtn" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm transition cursor-pointer">
+          Добавить в мессенджер
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Yolka Streak & Tree Decorator (up to 5000 days) -->
+  <div id="yolkaModal" class="hidden fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border flex flex-col max-h-[90vh]">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base flex items-center gap-2">🎄 Ёлка переписки</h3>
+          <p id="yolkaStreakSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Серия: 1 / 5000 дней</p>
+        </div>
+        <button data-close-modal="yolkaModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- Progress bar up to 5000 -->
+        <div class="bg-slate-50 dark:bg-tg-bg rounded-xl p-3 border border-slate-200 dark:border-tg-border">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-emerald-500" id="yolkaRankLabel">Росток</span>
+            <div class="flex items-center gap-1.5">
+              <button id="yolkaTestPlus5Btn" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 text-[11px] font-semibold cursor-pointer">+5 дн.</button>
+              <button id="yolkaTestPlus20Btn" class="px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 text-sky-500 text-[11px] font-semibold cursor-pointer">+20 дн.</button>
+              <button id="yolkaTestPlus100Btn" class="px-2 py-0.5 rounded-md bg-purple-500/15 hover:bg-purple-500/25 text-purple-400 text-[11px] font-semibold cursor-pointer">+100 дн.</button>
+            </div>
+          </div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="yolkaProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-300" style="width: 1%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+            <span>5: Шарики</span>
+            <span>15: Мишура</span>
+            <span>20: Гирлянда</span>
+            <span>30: Подарки</span>
+            <span>40: Финал 🌟 (макс. 5000)</span>
+          </div>
+        </div>
+
+        <!-- Interactive SVG Tree -->
+        <div class="relative rounded-2xl bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 p-4 flex flex-col items-center justify-center border border-emerald-500/20 overflow-hidden">
+          <div id="yolkaSvgContainer" class="w-56 h-64 flex items-center justify-center"></div>
+          <div class="text-[11px] text-slate-300 mt-2 text-center" id="yolkaHintText">
+            Перетаскивайте шарики и подарки прямо по ёлке мышкой или пальцем!
+          </div>
+        </div>
+
+        <!-- Decoration Controls -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Украшения ёлки</span>
+            <span id="yolkaBallQuota" class="text-xs text-emerald-500 font-semibold">Шариков: 0 / 0</span>
+          </div>
+
+          <!-- Ball Colors & Custom Emoji Ball -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-add-ball="#ef4444" class="add-ball-btn px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-medium cursor-pointer">🔴 Красный шарик</button>
+            <button data-add-ball="#facc15" class="add-ball-btn px-2.5 py-1.5 rounded-lg bg-yellow-500/15 hover:bg-yellow-500/25 text-yellow-400 text-xs font-medium cursor-pointer">🟡 Золотой шарик</button>
+            <button data-add-ball="#38bdf8" class="add-ball-btn px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 text-xs font-medium cursor-pointer">🔵 Синий шарик</button>
+            <button data-add-ball="#c084fc" class="add-ball-btn px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-400 text-xs font-medium cursor-pointer">🟣 Неон-шарик</button>
+          </div>
+
+          <!-- Hang Purchased Gifts from Profile -->
+          <div class="bg-slate-50 dark:bg-tg-bg rounded-xl p-2.5 border border-slate-200 dark:border-tg-border">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Повесить подарок из вашего профиля:</div>
+            <div id="yolkaProfileGiftsPicker" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Milestone Toggles (rewards cap at Day 40) -->
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button id="toggleTinselBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-tg-border bg-slate-50 dark:bg-tg-bg hover:bg-pink-500/15 font-medium transition cursor-pointer">
+              🎀 Мишура (от 15 дн.)
+            </button>
+            <button id="toggleGarlandBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-tg-border bg-slate-50 dark:bg-tg-bg hover:bg-amber-500/15 font-medium transition cursor-pointer">
+              💡 Гирлянда (от 20 дн.)
+            </button>
+            <button id="toggleTreeGiftsBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-tg-border bg-slate-50 dark:bg-tg-bg hover:bg-emerald-500/15 font-medium transition cursor-pointer">
+              🎁 Подарки на ёлку (от 30 дн.)
+            </button>
+            <button id="toggleStarTopBtn" class="py-2 px-3 rounded-xl border border-slate-200 dark:border-tg-border bg-slate-50 dark:bg-tg-bg hover:bg-yellow-500/15 font-medium transition cursor-pointer">
+              🌟 Финальная звезда (40 дн.)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Gift Upgrader (4 gifts -> 50% chance for 2x value exclusive gift) -->
+  <div id="upgraderModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border flex flex-col max-h-[90vh]">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base flex items-center gap-2">⚗️ Апгрейдер подарков</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Объедините 4 подарка с шансом 50% в редкого миньона, ведро или эксклюзив (в 2× дороже суммы!)</p>
+        </div>
+        <button data-close-modal="upgraderModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- 4 Slots + Stats -->
+        <div class="bg-slate-50 dark:bg-tg-bg rounded-2xl p-3.5 border border-slate-200 dark:border-tg-border space-y-3">
+          <div class="grid grid-cols-4 gap-2" id="upgraderSlots"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-slate-200 dark:border-tg-border">
+            <div>Сумма 4-х: <strong id="upgraderSumPrice" class="text-amber-500">0 ⭐</strong></div>
+            <div>Награда (×2): <strong id="upgraderTargetPrice" class="text-emerald-500">0 ⭐</strong></div>
+            <div>Шанс: <strong class="text-purple-400">50%</strong></div>
+          </div>
+          <button id="runUpgradeBtn" disabled class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm transition shadow-md cursor-pointer">
+            Выберите 4 подарка для объединения
+          </button>
+        </div>
+
+        <!-- Result Banner -->
+        <div id="upgraderResultBox" class="hidden rounded-2xl p-4 text-center border"></div>
+
+        <!-- Inventory to pick 4 gifts -->
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Ваши подарки в профиле (нажмите, чтобы выбрать 4 шт.)</div>
+          <div id="upgraderInventoryGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Special Animated Gift Scene (Pickles Jar / Watched Laptop) -->
+  <div id="giftSceneModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-sm w-full p-6 border border-slate-700 shadow-2xl flex flex-col items-center text-center">
+      <div id="giftSceneTitle" class="font-bold text-base mb-1"></div>
+      <div id="giftSceneStage" class="w-64 h-56 my-3 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center relative overflow-hidden"></div>
+      <div id="giftSceneCaption" class="text-xs text-slate-300 min-h-[2rem] mb-4"></div>
+      <div class="flex gap-2 w-full">
+        <button id="replayGiftSceneBtn" class="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-semibold cursor-pointer">Повторить ↻</button>
+        <button data-close-modal="giftSceneModal" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRAWER: 3-Lines Menu (Profile -> Settings -> Stars -> Gifts) -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40"></div>
+  <aside id="drawerMenu" class="fixed top-0 left-0 bottom-0 w-72 bg-white dark:bg-tg-sidebar border-r border-slate-200 dark:border-tg-border z-50 transform -translate-x-full transition-transform duration-200 flex flex-col shadow-2xl">
+    <!-- Top: Profile -->
+    <button id="openMyProfileBtn" class="w-full text-left p-5 bg-gradient-to-br from-sky-600 to-indigo-700 text-white flex items-center gap-3.5 cursor-pointer hover:brightness-105 transition">
+      <div id="drawerAvatar" class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center text-lg font-bold shrink-0">В</div>
+      <div class="min-w-0 flex-1">
+        <div id="drawerUserName" class="font-semibold text-sm truncate">Вы</div>
+        <div id="drawerUserHandle" class="text-xs opacity-80 truncate">@creator</div>
+      </div>
+    </button>
+
+    <!-- Menu Items: Settings -> Stars -> Gifts -->
+    <nav class="flex-1 p-2 space-y-1 text-sm">
+      <button id="openSettingsBtn" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-tg-hover transition cursor-pointer">
+        <i data-lucide="settings" class="w-5 h-5 text-slate-500 dark:text-slate-400"></i>
+        <span class="font-medium">Настройки</span>
+      </button>
+
+      <button id="openWalletBtn" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-tg-hover transition cursor-pointer">
+        <span class="flex items-center gap-3">
+          <span class="text-lg leading-none">⭐</span>
+          <span class="font-medium">Звёзды</span>
+        </span>
+        <span id="headerStarsBalance" class="text-xs font-semibold text-amber-500 bg-amber-500/15 px-2 py-0.5 rounded-full">0</span>
+      </button>
+
+      <button id="openShopBtn" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-tg-hover transition cursor-pointer">
+        <span class="text-lg leading-none">🎁</span>
+        <span class="font-medium">Подарки</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- MODAL: Settings (Appearance & Clear Phone Data) -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-tg-sidebar rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-tg-border flex flex-col max-h-[88vh]">
+      <div class="p-4 border-b border-slate-200 dark:border-tg-border flex items-center justify-between">
+        <h3 class="font-semibold text-base flex items-center gap-2">⚙️ Настройки</h3>
+        <button data-close-modal="settingsModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-tg-hover cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4 text-xs">
+        <!-- Profile & Message Appearance -->
+        <div class="bg-slate-50 dark:bg-tg-bg rounded-xl p-3.5 border border-slate-200 dark:border-tg-border space-y-3">
+          <div class="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Оформление профиля и сообщений</div>
+          <div>
+            <label class="block mb-1 text-slate-500 dark:text-slate-400">Ваше имя</label>
+            <input id="settingsNameInput" type="text" class="w-full rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-3 py-1.5 text-xs focus:outline-none" />
+          </div>
+          <div>
+            <label class="block mb-1 text-slate-500 dark:text-slate-400">О себе (статус в профиле)</label>
+            <input id="settingsBioInput" type="text" class="w-full rounded-lg bg-white dark:bg-tg-sidebar border border-slate-200 dark:border-tg-border px-3 py-1.5 text-xs focus:outline-none" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span>Тема оформления</span>
+            <button id="themeToggleBtn" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-tg-sidebar hover:opacity-90 font-semibold cursor-pointer">
+              Сменить тему (Тёмная / Светлая)
+            </button>
+          </div>
+          <div>
+            <div class="mb-1.5 text-slate-500 dark:text-slate-400">Цвет ваших сообщений (включая градиенты)</div>
+            <div class="flex flex-wrap gap-2">
+              <button data-bubble-color="sky" class="bubble-color-btn w-7 h-7 rounded-full bg-sky-600 border-2 border-white cursor-pointer" title="Синий"></button>
+              <button data-bubble-color="purple" class="bubble-color-btn w-7 h-7 rounded-full bg-purple-600 border-2 border-white cursor-pointer" title="Фиолетовый"></button>
+              <button data-bubble-color="emerald" class="bubble-color-btn w-7 h-7 rounded-full bg-emerald-600 border-2 border-white cursor-pointer" title="Изумрудный"></button>
+              <button data-bubble-color="amber" class="bubble-color-btn w-7 h-7 rounded-full bg-amber-600 border-2 border-white cursor-pointer" title="Янтарный"></button>
+              <button data-bubble-color="blueRed" class="bubble-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-red-600 border-2 border-white cursor-pointer" title="Сине-красный"></button>
+              <button data-bubble-color="redGreen" class="bubble-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-red-600 to-emerald-600 border-2 border-white cursor-pointer" title="Красно-зелёный"></button>
+              <button data-bubble-color="acidDarkGreen" class="bubble-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-lime-400 to-emerald-900 border-2 border-white cursor-pointer" title="Кислотно-зелёный с тёмно-зелёным"></button>
+              <button data-bubble-color="acidTeal" class="bubble-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-lime-400 to-cyan-500 border-2 border-white cursor-pointer" title="Кислотно-зелёный с бирюзовым"></button>
+              <button data-bubble-color="acidBlue" class="bubble-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-lime-400 to-blue-600 border-2 border-white cursor-pointer" title="Кислотно-зелёный с синим"></button>
+            </div>
+          </div>
+
+          <div>
+            <div class="mb-1.5 text-slate-500 dark:text-slate-400">Обводка вокруг профиля</div>
+            <div class="flex flex-wrap gap-2">
+              <button data-ring-color="none" class="ring-color-btn px-2 py-1 rounded-full bg-slate-200 dark:bg-tg-sidebar text-[10px] font-semibold cursor-pointer">Нет</button>
+              <button data-ring-color="blueRed" class="ring-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-red-500 border-2 border-white cursor-pointer" title="Сине-красная обводка"></button>
+              <button data-ring-color="redGreen" class="ring-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-red-500 to-emerald-500 border-2 border-white cursor-pointer" title="Красно-зелёная обводка"></button>
+              <button data-ring-color="acidDarkGreen" class="ring-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-lime-400 to-emerald-900 border-2 border-white cursor-pointer" title="Кислотно-тёмно-зелёная"></button>
+              <button data-ring-color="acidTeal" class="ring-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-lime-400 to-cyan-400 border-2 border-white cursor-pointer" title="Кислотно-бирюзовая"></button>
+              <button data-ring-color="acidBlue" class="ring-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-lime-400 to-blue-500 border-2 border-white cursor-pointer" title="Кислотно-синяя"></button>
+              <button data-ring-color="gold" class="ring-color-btn w-7 h-7 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 border-2 border-white cursor-pointer" title="Золотая"></button>
+            </div>
+          </div>
+
+          <div>
+            <div class="mb-1.5 text-slate-500 dark:text-slate-400">Подарки на фон профиля (нажмите, чтобы выбрать)</div>
+            <div id="settingsBgGiftsPicker" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <button id="saveSettingsBtn" class="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold cursor-pointer">
+            Сохранить оформление
+          </button>
+        </div>
+
+        <!-- Clear Cache (keeps messages, stars, and gifts like Telegram) -->
+        <div class="bg-sky-500/10 rounded-xl p-3.5 border border-sky-500/30 space-y-2">
+          <div class="font-semibold text-sky-500">Память и кэш</div>
+          <p class="text-slate-500 dark:text-slate-400">Удалит только временные сохранённые фото и голосовые/кружки из памяти устройства. Все переписки, звёзды и подарки останутся на месте.</p>
+          <button id="clearPhoneDataBtn" class="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold cursor-pointer">
+            Очистить кэш
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-20 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================
+    // 1. INITIAL DATA & STATE (10 friends out of 30 max)
+    // =========================================================
+    const STORAGE_KEY = 'krug_messenger_v8';
+    const MAX_MEMBERS = 30;
+
+    function bucketSvg(bodyColor = '#f59e0b', rimColor = '#fde047', gem = '⭐') {
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12 mx-auto drop-shadow-sm">
+        <path d="M16 20 L48 20 L43 54 L21 54 Z" fill="${bodyColor}" stroke="${rimColor}" stroke-width="2"/>
+        <ellipse cx="32" cy="20" rx="16" ry="4.5" fill="${rimColor}"/>
+        <path d="M18 18 Q32 4 46 18" fill="none" stroke="${rimColor}" stroke-width="2.5"/>
+        <text x="32" y="42" font-size="16" text-anchor="middle">${gem}</text>
+      </svg>`;
+    }
+
+    function jarSvg() {
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12 mx-auto drop-shadow-sm">
+        <rect x="20" y="10" width="24" height="6" rx="2" fill="#dc2626"/>
+        <rect x="16" y="16" width="32" height="40" rx="8" fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="2"/>
+        <circle cx="26" cy="36" r="6" fill="#ef4444"/>
+        <circle cx="37" cy="42" r="5.5" fill="#ef4444"/>
+        <rect x="28" y="24" width="7" height="18" rx="3.5" fill="#22c55e" transform="rotate(-14 31 33)"/>
+      </svg>`;
+    }
+
+    function laptopSvg() {
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12 mx-auto drop-shadow-sm">
+        <rect x="12" y="14" width="40" height="28" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+        <ellipse cx="32" cy="27" rx="10" ry="6" fill="#ef4444"/>
+        <circle cx="32" cy="27" r="3" fill="#000"/>
+        <polygon points="8,44 56,44 60,52 4,52" fill="#475569"/>
+      </svg>`;
+    }
+
+    function minionSvg(pose = 'wave', glasses = 2, item = '🍌') {
+      const eyeHtml = glasses === 1
+        ? `<circle cx="32" cy="24" r="8" fill="#cbd5e1" stroke="#334155" stroke-width="2"/><circle cx="32" cy="24" r="5" fill="#fff"/><circle cx="32" cy="24" r="2.2" fill="#451a03"/>`
+        : `<circle cx="25" cy="24" r="6.5" fill="#cbd5e1" stroke="#334155" stroke-width="2"/><circle cx="25" cy="24" r="4" fill="#fff"/><circle cx="25" cy="24" r="1.8" fill="#451a03"/>
+           <circle cx="39" cy="24" r="6.5" fill="#cbd5e1" stroke="#334155" stroke-width="2"/><circle cx="39" cy="24" r="4" fill="#fff"/><circle cx="39" cy="24" r="1.8" fill="#451a03"/>`;
+      const armLeft = pose === 'dance' ? 'M16 36 L6 24' : (pose === 'cool' ? 'M16 36 L10 44' : 'M16 36 L7 28');
+      const armRight = pose === 'rock' ? 'M48 36 L58 24' : 'M48 36 L56 42';
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12 mx-auto drop-shadow-sm">
+        <rect x="16" y="10" width="32" height="42" rx="16" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+        <path d="M16 36 H48 V44 A12 12 0 0 1 36 52 H28 A12 12 0 0 1 16 44 Z" fill="#2563eb"/>
+        <rect x="16" y="21" width="32" height="5" fill="#1e293b"/>
+        ${eyeHtml}
+        <path d="${pose === 'cool' ? 'M26 33 Q32 35 38 32' : 'M25 32 Q32 37 39 32'}" fill="none" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+        <path d="${armLeft}" stroke="#eab308" stroke-width="4" stroke-linecap="round"/>
+        <path d="${armRight}" stroke="#eab308" stroke-width="4" stroke-linecap="round"/>
+        <text x="51" y="22" font-size="14">${item}</text>
+      </svg>`;
+    }
+
+    function cauldronSvg(potionColor = '#a855f7', bubbleColor = '#34d399') {
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12 mx-auto drop-shadow-sm">
+        <ellipse cx="32" cy="24" rx="18" ry="5" fill="${potionColor}"/>
+        <circle cx="26" cy="18" r="3.5" fill="${bubbleColor}" opacity="0.9"/>
+        <circle cx="35" cy="14" r="2.5" fill="#f472b6" opacity="0.9"/>
+        <circle cx="39" cy="20" r="2" fill="#fde047" opacity="0.9"/>
+        <path d="M14 24 C12 44, 18 54, 32 54 C46 54, 52 44, 50 24 Z" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+        <ellipse cx="32" cy="24" rx="19" ry="5.5" fill="none" stroke="#64748b" stroke-width="2.5"/>
+        <path d="M22 52 L19 58 M42 52 L45 58" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    function renderGiftIcon(g, sizeClass = 'text-4xl') {
+      if (g.svgHtml) return `<div class="inline-flex items-center justify-center">${g.svgHtml}</div>`;
+      return `<span class="${sizeClass}">${g.icon}</span>`;
+    }
+
+    const GIFT_CATALOG = [
+      // Ведьминский бочонок и зелья (эксклюзив по 40 шт.)
+      { id: 'g_barrel_main', name: 'Ведьминский бочонок', icon: '🪄', svgHtml: cauldronSvg('#9333ea', '#34d399'), price: 280, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_potion_luck', name: 'Зелье удачи из бочонка', icon: '🧪', svgHtml: cauldronSvg('#10b981', '#fde047'), price: 190, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-emerald-500/25 to-teal-500/20', stock: 100 },
+      { id: 'g_potion_love', name: 'Любовный эликсир', icon: '⚗️', svgHtml: cauldronSvg('#ec4899', '#fbcfe8'), price: 240, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-pink-500/25 to-rose-500/20', stock: 100 },
+      { id: 'g_potion_moon', name: 'Лунное варево', icon: '🌙', svgHtml: cauldronSvg('#3b82f6', '#a5f3fc'), price: 260, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-indigo-500/25 to-cyan-500/20', stock: 100 },
+      { id: 'g_potion_fire', name: 'Огненное зелье', icon: '🔥', svgHtml: cauldronSvg('#ea580c', '#fde047'), price: 275, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-orange-500/25 to-red-500/20', stock: 100 },
+      { id: 'g_spellbook', name: 'Гримуар зелий', icon: '📖', price: 150, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-glow', bg: 'from-violet-500/25 to-purple-600/20', stock: 100 },
+
+      // Миньоны в разных позах и анимациях (эксклюзив по 40 шт.)
+      { id: 'g_minion_banana', name: 'Миньон с бананом', icon: '🍌', svgHtml: minionSvg('wave', 2, '🍌'), price: 800, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_minion_dance', name: 'Танцующий миньон', icon: '🕺', svgHtml: minionSvg('dance', 1, '🎶'), price: 950, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-sky-500/20', stock: 100 },
+      { id: 'g_minion_cool', name: 'Крутой миньон', icon: '😎', svgHtml: minionSvg('cool', 2, '🕶️'), price: 1100, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-amber-400/25 to-indigo-500/20', stock: 100 },
+      { id: 'g_minion_rock', name: 'Миньон-рокер', icon: '🎸', svgHtml: minionSvg('rock', 1, '⚡'), price: 1250, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-rose-500/20', stock: 100 },
+
+      // Остальные подарки (по 100 шт.)
+      { id: 'g_coffee', name: 'Утренний латте', icon: '☕', price: 100, rarity: 'Уют', cat: 'Уют', anim: 'gift-float', bg: 'from-stone-400/20 to-amber-700/20', stock: 100 },
+      { id: 'g_bear', name: 'Плюшевый мишка', icon: '🧸', price: 150, rarity: 'Уют', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-amber-400/20 to-orange-500/20', stock: 100 },
+      { id: 'g_pizza', name: 'Пицца на всех', icon: '🍕', price: 200, rarity: 'Еда', cat: 'Уют', anim: 'gift-bounce', bg: 'from-orange-400/20 to-red-500/20', stock: 100 },
+      { id: 'g_rose', name: 'Красная роза', icon: '🌹', price: 250, rarity: 'Классика', cat: 'Праздник', anim: 'gift-float', bg: 'from-rose-400/20 to-red-500/20', stock: 100 },
+      { id: 'g_boba', name: 'Бабл-ти', icon: '🧋', price: 300, rarity: 'Уют', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-pink-300/20 to-amber-400/20', stock: 100 },
+      { id: 'g_cake', name: 'Праздничный торт', icon: '🎂', price: 450, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-bounce', bg: 'from-pink-400/20 to-purple-500/20', stock: 100 },
+      { id: 'g_party', name: 'Хлопушка', icon: '🎉', price: 350, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-wiggle', bg: 'from-yellow-400/20 to-pink-500/20', stock: 100 },
+      { id: 'g_frog', name: 'Лягушка-принц', icon: '🐸', price: 400, rarity: 'Мемный', cat: 'Уют', anim: 'gift-bounce', bg: 'from-lime-400/20 to-emerald-600/20', stock: 100 },
+      { id: 'g_gamepad', name: 'Геймпад', icon: '🎮', price: 600, rarity: 'Геймер', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-violet-400/20 to-fuchsia-500/20', stock: 100 },
+      { id: 'g_rocket', name: 'Ракета в космос', icon: '🚀', price: 1000, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-bounce', bg: 'from-sky-400/20 to-indigo-500/20', stock: 100 },
+      { id: 'g_disco', name: 'Диско-шар', icon: '🪩', price: 900, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-glow', bg: 'from-fuchsia-400/25 to-indigo-500/25', stock: 100 },
+      { id: 'g_gem', name: 'Синий кристалл', icon: '💎', price: 1500, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-glow', bg: 'from-cyan-400/25 to-blue-600/25', stock: 100 },
+      { id: 'g_crown', name: 'Корона круга', icon: '👑', price: 2500, rarity: 'Легенда', cat: 'Люкс', anim: 'gift-glow', bg: 'from-yellow-400/30 to-amber-600/30', stock: 100 },
+      { id: 'g_pickles_jar', name: 'Банка с помидорчиками', icon: '🥒', svgHtml: jarSvg(), specialScene: 'jar', price: 1500, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-wiggle', bg: 'from-emerald-500/25 to-red-500/20', stock: 100 },
+      { id: 'g_watched_laptop', name: 'Взломанный ноутбук', icon: '💻', svgHtml: laptopSvg(), specialScene: 'laptop', price: 3000, rarity: 'NFT-подарок', cat: 'Люкс', anim: 'gift-glow', bg: 'from-blue-600/30 to-red-700/30', stock: 100 },
+      { id: 'g_galaxy', name: 'Звёздная пыль', icon: '✨', price: 5000, rarity: 'Легенда', cat: 'Люкс', anim: 'gift-glow', bg: 'from-indigo-500/30 to-amber-500/30', stock: 100 },
+      { id: 'g_bouquet', name: 'Букет цветов', icon: '💐', price: 40, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-float', bg: 'from-pink-400/20 to-rose-500/20', stock: 100 },
+      { id: 'g_skate', name: 'Скейтборд', icon: '🛹', price: 65, rarity: 'Драйв', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-sky-400/20 to-teal-500/20', stock: 100 },
+      { id: 'g_vinyl', name: 'Винил-трек', icon: '💿', price: 80, rarity: 'Вайб', cat: 'Уют', anim: 'gift-glow', bg: 'from-indigo-400/20 to-purple-600/20', stock: 100 },
+      { id: 'g_butterfly', name: 'Синяя бабочка', icon: '🦋', price: 90, rarity: 'Редкий', cat: 'Редкий', anim: 'gift-float', bg: 'from-cyan-400/20 to-sky-500/20', stock: 100 },
+      { id: 'g_lightning', name: 'Разряд энергии', icon: '⚡', price: 110, rarity: 'Редкий', cat: 'Редкий', anim: 'gift-glow', bg: 'from-yellow-400/25 to-orange-500/25', stock: 100 },
+      { id: 'g_cat', name: 'Кот в очках', icon: '😼', price: 150, rarity: 'Мемный', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-emerald-400/20 to-teal-500/20', stock: 100 },
+      { id: 'g_magic', name: 'Магический шар', icon: '🔮', price: 175, rarity: 'Редкий', cat: 'Редкий', anim: 'gift-glow', bg: 'from-purple-500/25 to-pink-600/25', stock: 100 },
+      { id: 'g_heartfire', name: 'Огненное сердце', icon: '❤️‍🔥', price: 200, rarity: 'Редкий', cat: 'Редкий', anim: 'gift-glow', bg: 'from-red-500/25 to-amber-500/25', stock: 100 },
+      { id: 'g_unicorn', name: 'Единорог', icon: '🦄', price: 220, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-bounce', bg: 'from-pink-400/25 to-violet-600/25', stock: 100 },
+      { id: 'g_trophy', name: 'Золотой трофей', icon: '🏆', price: 350, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-glow', bg: 'from-amber-400/25 to-yellow-600/25', stock: 100 },
+      { id: 'g_x1', name: 'Магический кристалл', icon: '🔮', price: 320, rarity: 'Магия', cat: 'Редкий', anim: 'gift-glow', bg: 'from-purple-500/20 to-indigo-500/20', stock: 100 },
+      { id: 'g_x2', name: 'Золотой ключик', icon: '🗝️', price: 180, rarity: 'Секрет', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-amber-400/20 to-yellow-600/20', stock: 100 },
+      { id: 'g_x3', name: 'Клубничный пончик', icon: '🍩', price: 110, rarity: 'Сладость', cat: 'Уют', anim: 'gift-bounce', bg: 'from-pink-400/20 to-amber-400/20', stock: 100 },
+      { id: 'g_x4', name: 'Круассан', icon: '🥐', price: 120, rarity: 'Выпечка', cat: 'Уют', anim: 'gift-float', bg: 'from-amber-300/20 to-orange-500/20', stock: 100 },
+      { id: 'g_x5', name: 'Мороженое', icon: '🍨', price: 130, rarity: 'Десерт', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-pink-300/20 to-sky-400/20', stock: 100 },
+      { id: 'g_x6', name: 'Шоколадка', icon: '🍫', price: 140, rarity: 'Сладость', cat: 'Уют', anim: 'gift-float', bg: 'from-amber-700/25 to-stone-600/20', stock: 100 },
+      { id: 'g_x7', name: 'Мармеладный мишка', icon: '🍬', price: 115, rarity: 'Сладость', cat: 'Уют', anim: 'gift-bounce', bg: 'from-rose-400/20 to-pink-500/20', stock: 100 },
+      { id: 'g_x8', name: 'Рамен', icon: '🍜', price: 210, rarity: 'Еда', cat: 'Уют', anim: 'gift-float', bg: 'from-orange-400/20 to-red-500/20', stock: 100 },
+      { id: 'g_x9', name: 'Суши-сет', icon: '🍣', price: 260, rarity: 'Еда', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-rose-400/20 to-emerald-400/20', stock: 100 },
+      { id: 'g_x10', name: 'Бургер', icon: '🍔', price: 190, rarity: 'Еда', cat: 'Уют', anim: 'gift-bounce', bg: 'from-amber-500/20 to-red-500/20', stock: 100 },
+      { id: 'g_x11', name: 'Картошка фри', icon: '🍟', price: 145, rarity: 'Еда', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-yellow-400/20 to-red-500/20', stock: 100 },
+      { id: 'g_x12', name: 'Тако', icon: '🌮', price: 175, rarity: 'Еда', cat: 'Мемный', anim: 'gift-bounce', bg: 'from-yellow-400/20 to-orange-500/20', stock: 100 },
+      { id: 'g_x13', name: 'Авокадо', icon: '🥑', price: 160, rarity: 'Зож', cat: 'Мемный', anim: 'gift-float', bg: 'from-lime-400/20 to-emerald-600/20', stock: 100 },
+      { id: 'g_x14', name: 'Арбуз', icon: '🍉', price: 155, rarity: 'Лето', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-emerald-400/20 to-rose-500/20', stock: 100 },
+      { id: 'g_x15', name: 'Персик', icon: '🍑', price: 165, rarity: 'Фрукт', cat: 'Уют', anim: 'gift-bounce', bg: 'from-orange-300/20 to-pink-500/20', stock: 100 },
+      { id: 'g_x16', name: 'Вишня', icon: '🍒', price: 170, rarity: 'Фрукт', cat: 'Праздник', anim: 'gift-wiggle', bg: 'from-red-500/20 to-pink-500/20', stock: 100 },
+      { id: 'g_x17', name: 'Лисичка', icon: '🦊', price: 420, rarity: 'Зверь', cat: 'Редкий', anim: 'gift-bounce', bg: 'from-orange-500/20 to-amber-500/20', stock: 100 },
+      { id: 'g_x18', name: 'Панда', icon: '🐼', price: 450, rarity: 'Зверь', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-slate-400/20 to-emerald-500/20', stock: 100 },
+      { id: 'g_x19', name: 'Коала', icon: '🐨', price: 380, rarity: 'Зверь', cat: 'Уют', anim: 'gift-float', bg: 'from-slate-400/20 to-sky-400/20', stock: 100 },
+      { id: 'g_x20', name: 'Тигр', icon: '🐯', price: 520, rarity: 'Зверь', cat: 'Редкий', anim: 'gift-glow', bg: 'from-orange-500/25 to-yellow-500/20', stock: 100 },
+      { id: 'g_x21', name: 'Лев', icon: '🦁', price: 580, rarity: 'Зверь', cat: 'Люкс', anim: 'gift-glow', bg: 'from-amber-500/25 to-orange-600/20', stock: 100 },
+      { id: 'g_x22', name: 'Пингвин', icon: '🐧', price: 340, rarity: 'Зверь', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-sky-400/20 to-indigo-500/20', stock: 100 },
+      { id: 'g_x23', name: 'Фламинго', icon: '🦩', price: 390, rarity: 'Птица', cat: 'Праздник', anim: 'gift-float', bg: 'from-pink-400/25 to-rose-500/20', stock: 100 },
+      { id: 'g_x24', name: 'Сова', icon: '🦉', price: 410, rarity: 'Мудрость', cat: 'Бочонок', anim: 'gift-glow', bg: 'from-amber-600/20 to-purple-600/20', stock: 100 },
+      { id: 'g_x25', name: 'Дракон', icon: '🐉', price: 1400, rarity: 'Миф', cat: 'Люкс', anim: 'gift-glow', bg: 'from-emerald-500/25 to-red-500/25', stock: 100 },
+      { id: 'g_x26', name: 'Осьминог', icon: '🐙', price: 330, rarity: 'Море', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-pink-500/20 to-purple-500/20', stock: 100 },
+      { id: 'g_x27', name: 'Дельфин', icon: '🐬', price: 440, rarity: 'Море', cat: 'Редкий', anim: 'gift-bounce', bg: 'from-cyan-400/20 to-blue-600/20', stock: 100 },
+      { id: 'g_x28', name: 'Кит', icon: '🐳', price: 490, rarity: 'Море', cat: 'Редкий', anim: 'gift-float', bg: 'from-sky-500/20 to-indigo-600/20', stock: 100 },
+      { id: 'g_x29', name: 'Акула', icon: '🦈', price: 510, rarity: 'Море', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-slate-500/20 to-cyan-600/20', stock: 100 },
+      { id: 'g_x30', name: 'Пчёлка', icon: '🐝', price: 220, rarity: 'Природа', cat: 'Уют', anim: 'gift-bounce', bg: 'from-yellow-400/20 to-amber-500/20', stock: 100 },
+      { id: 'g_x31', name: 'Подсолнух', icon: '🌻', price: 230, rarity: 'Цветок', cat: 'Уют', anim: 'gift-float', bg: 'from-yellow-400/20 to-emerald-500/20', stock: 100 },
+      { id: 'g_x32', name: 'Сакура', icon: '🌸', price: 290, rarity: 'Цветок', cat: 'Праздник', anim: 'gift-float', bg: 'from-pink-300/25 to-rose-400/20', stock: 100 },
+      { id: 'g_x33', name: 'Клевер удачи', icon: '🍀', price: 270, rarity: 'Удача', cat: 'Бочонок', anim: 'gift-glow', bg: 'from-emerald-400/25 to-green-600/20', stock: 100 },
+      { id: 'g_x34', name: 'Радуга', icon: '🌈', price: 650, rarity: 'Вайб', cat: 'Праздник', anim: 'gift-glow', bg: 'from-pink-400/20 to-sky-400/20', stock: 100 },
+      { id: 'g_x35', name: 'Снежинка', icon: '❄️', price: 240, rarity: 'Зима', cat: 'Уют', anim: 'gift-float', bg: 'from-cyan-300/20 to-blue-400/20', stock: 100 },
+      { id: 'g_x36', name: 'Снеговик', icon: '☃️', price: 310, rarity: 'Зима', cat: 'Праздник', anim: 'gift-wiggle', bg: 'from-sky-300/20 to-indigo-400/20', stock: 100 },
+      { id: 'g_x37', name: 'Ёлочный подарок', icon: '🎄', price: 550, rarity: 'Зима', cat: 'Праздник', anim: 'gift-glow', bg: 'from-emerald-500/25 to-amber-500/20', stock: 100 },
+      { id: 'g_x38', name: 'Бенгальский огонь', icon: '🎇', price: 430, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-glow', bg: 'from-amber-400/25 to-purple-500/20', stock: 100 },
+      { id: 'g_x39', name: 'Фейерверк', icon: '🎆', price: 480, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-bounce', bg: 'from-indigo-500/25 to-pink-500/20', stock: 100 },
+      { id: 'g_x40', name: 'Воздушный шарик', icon: '🎈', price: 195, rarity: 'Праздник', cat: 'Праздник', anim: 'gift-float', bg: 'from-red-400/20 to-pink-500/20', stock: 100 },
+      { id: 'g_x41', name: 'Маска', icon: '🎭', price: 360, rarity: 'Стиль', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-purple-500/20 to-amber-500/20', stock: 100 },
+      { id: 'g_x42', name: 'Палитра', icon: '🎨', price: 315, rarity: 'Творчество', cat: 'Уют', anim: 'gift-float', bg: 'from-rose-400/20 to-sky-500/20', stock: 100 },
+      { id: 'g_x43', name: 'Киноплёнка', icon: '🎬', price: 370, rarity: 'Кино', cat: 'Уют', anim: 'gift-wiggle', bg: 'from-slate-600/25 to-amber-500/20', stock: 100 },
+      { id: 'g_x44', name: 'Микрофон', icon: '🎤', price: 460, rarity: 'Музыка', cat: 'Праздник', anim: 'gift-bounce', bg: 'from-pink-500/20 to-indigo-500/20', stock: 100 },
+      { id: 'g_x45', name: 'Наушники', icon: '🎧', price: 540, rarity: 'Музыка', cat: 'Уют', anim: 'gift-glow', bg: 'from-sky-500/20 to-purple-600/20', stock: 100 },
+      { id: 'g_x46', name: 'Электрогитара', icon: '🎸', price: 620, rarity: 'Музыка', cat: 'Редкий', anim: 'gift-wiggle', bg: 'from-red-500/20 to-amber-500/20', stock: 100 },
+      { id: 'g_x47', name: 'Саксофон', icon: '🎷', price: 590, rarity: 'Музыка', cat: 'Редкий', anim: 'gift-float', bg: 'from-amber-400/25 to-yellow-600/20', stock: 100 },
+      { id: 'g_x48', name: 'Барабан', icon: '🥁', price: 350, rarity: 'Музыка', cat: 'Праздник', anim: 'gift-bounce', bg: 'from-orange-500/20 to-red-600/20', stock: 100 },
+      { id: 'g_x49', name: 'Футбольный мяч', icon: '⚽', price: 300, rarity: 'Спорт', cat: 'Уют', anim: 'gift-bounce', bg: 'from-emerald-400/20 to-slate-500/20', stock: 100 },
+      { id: 'g_x50', name: 'Баскетбол', icon: '🏀', price: 320, rarity: 'Спорт', cat: 'Уют', anim: 'gift-bounce', bg: 'from-orange-500/25 to-amber-600/20', stock: 100 },
+      { id: 'g_x51', name: 'Боксёрская перчатка', icon: '🥊', price: 410, rarity: 'Спорт', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-red-500/25 to-rose-600/20', stock: 100 },
+      { id: 'g_x52', name: 'Золотая медаль', icon: '🥇', price: 750, rarity: 'Награда', cat: 'Люкс', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/25', stock: 100 },
+      { id: 'g_x53', name: 'Робот', icon: '🤖', price: 680, rarity: 'Техно', cat: 'Мемный', anim: 'gift-wiggle', bg: 'from-cyan-500/20 to-slate-600/20', stock: 100 },
+      { id: 'g_x54', name: 'Пришелец', icon: '👾', price: 640, rarity: 'Техно', cat: 'Мемный', anim: 'gift-bounce', bg: 'from-purple-500/25 to-fuchsia-600/20', stock: 100 },
+      { id: 'g_x55', name: 'НЛО', icon: '🛸', price: 890, rarity: 'Космос', cat: 'Редкий', anim: 'gift-float', bg: 'from-emerald-400/25 to-indigo-600/20', stock: 100 },
+      { id: 'g_x56', name: 'Сатурн', icon: '🪐', price: 920, rarity: 'Космос', cat: 'Люкс', anim: 'gift-glow', bg: 'from-amber-400/25 to-purple-600/25', stock: 100 },
+      { id: 'g_x57', name: 'Комета', icon: '☄️', price: 850, rarity: 'Космос', cat: 'Редкий', anim: 'gift-bounce', bg: 'from-sky-400/25 to-orange-500/20', stock: 100 },
+      { id: 'g_x58', name: 'Телескоп', icon: '🔭', price: 560, rarity: 'Космос', cat: 'Редкий', anim: 'gift-float', bg: 'from-indigo-500/20 to-sky-500/20', stock: 100 },
+      { id: 'g_x59', name: 'Спорткар', icon: '🏎️', price: 1600, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-bounce', bg: 'from-red-500/25 to-amber-500/25', stock: 100 },
+      { id: 'g_x60', name: 'Яхта', icon: '🛥️', price: 1800, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-float', bg: 'from-sky-400/25 to-blue-600/25', stock: 100 },
+      { id: 'g_x61', name: 'Частный джет', icon: '🛩️', price: 2200, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-glow', bg: 'from-indigo-400/25 to-cyan-500/25', stock: 100 },
+      { id: 'g_x62', name: 'Золотые часы', icon: '⌚', price: 1350, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-glow', bg: 'from-amber-400/25 to-yellow-500/25', stock: 100 },
+      { id: 'g_x63', name: 'Кольцо с бриллиантом', icon: '💍', price: 2800, rarity: 'Люкс', cat: 'Люкс', anim: 'gift-glow', bg: 'from-cyan-300/30 to-pink-500/25', stock: 100 },
+      { id: 'g_x64', name: 'Тыква-фонарь', icon: '🎃', price: 250, rarity: 'Бочонок', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-orange-500/25 to-purple-600/20', stock: 100 },
+      { id: 'g_x65', name: 'Волшебный гриб', icon: '🍄', price: 210, rarity: 'Бочонок', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-red-500/20 to-emerald-500/20', stock: 100 },
+      { id: 'g_x66', name: 'Призрак круга', icon: '👻', price: 295, rarity: 'Бочонок', cat: 'Бочонок', anim: 'gift-float', bg: 'from-indigo-400/20 to-slate-500/20', stock: 100 },
+      { id: 'g_min_x1', name: 'Миньон-пират', icon: '🏴‍☠️', svgHtml: minionSvg('wave', 1, '🏴‍☠️'), price: 820, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x2', name: 'Миньон-космонавт', icon: '🪐', svgHtml: minionSvg('dance', 2, '🪐'), price: 900, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x3', name: 'Миньон с пиццей', icon: '🍕', svgHtml: minionSvg('wave', 2, '🍕'), price: 810, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x4', name: 'Миньон-ниндзя', icon: '🥷', svgHtml: minionSvg('cool', 1, '🥷'), price: 940, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x5', name: 'Миньон-диджей', icon: '🎧', svgHtml: minionSvg('dance', 2, '🎧'), price: 980, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x6', name: 'Миньон с кофе', icon: '☕', svgHtml: minionSvg('wave', 1, '☕'), price: 805, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x7', name: 'Миньон-король', icon: '👑', svgHtml: minionSvg('cool', 2, '👑'), price: 1450, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x8', name: 'Миньон-маг', icon: '🪄', svgHtml: minionSvg('rock', 1, '🪄'), price: 1150, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-cauldron', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x9', name: 'Миньон-спортсмен', icon: '⚽', svgHtml: minionSvg('dance', 2, '⚽'), price: 840, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x10', name: 'Миньон-художник', icon: '🎨', svgHtml: minionSvg('wave', 2, '🎨'), price: 860, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x11', name: 'Миньон-серфер', icon: '🏄', svgHtml: minionSvg('cool', 1, '🏄'), price: 890, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x12', name: 'Миньон с мороженым', icon: '🍨', svgHtml: minionSvg('wave', 2, '🍨'), price: 815, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x13', name: 'Миньон-хакер', icon: '💻', svgHtml: minionSvg('cool', 2, '💻'), price: 1020, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x14', name: 'Миньон-повар', icon: '🍳', svgHtml: minionSvg('wave', 1, '🍳'), price: 830, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x15', name: 'Миньон-супергерой', icon: '🦸', svgHtml: minionSvg('rock', 2, '🦸'), price: 1200, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x16', name: 'Миньон-детектив', icon: '🔍', svgHtml: minionSvg('cool', 1, '🔍'), price: 880, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x17', name: 'Миньон-боксер', icon: '🥊', svgHtml: minionSvg('rock', 2, '🥊'), price: 910, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x18', name: 'Миньон-скейтер', icon: '🛹', svgHtml: minionSvg('dance', 1, '🛹'), price: 870, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x19', name: 'Миньон с камерой', icon: '📸', svgHtml: minionSvg('wave', 2, '📸'), price: 850, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x20', name: 'Миньон-робот', icon: '🤖', svgHtml: minionSvg('cool', 1, '🤖'), price: 1080, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x21', name: 'Миньон-вампир', icon: '🦇', svgHtml: minionSvg('rock', 2, '🦇'), price: 990, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x22', name: 'Миньон-самурай', icon: '⚔️', svgHtml: minionSvg('cool', 1, '⚔️'), price: 1180, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x23', name: 'Миньон с букетом', icon: '💐', svgHtml: minionSvg('wave', 2, '💐'), price: 845, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x24', name: 'Миньон-геймер', icon: '🎮', svgHtml: minionSvg('dance', 2, '🎮'), price: 960, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x25', name: 'Миньон-бизнесмен', icon: '💼', svgHtml: minionSvg('cool', 2, '💼'), price: 1050, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x26', name: 'Миньон-пожарный', icon: '🚒', svgHtml: minionSvg('rock', 1, '🚒'), price: 875, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x27', name: 'Миньон-пилот', icon: '✈️', svgHtml: minionSvg('cool', 2, '✈️'), price: 1120, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x28', name: 'Миньон-ковбой', icon: '🤠', svgHtml: minionSvg('wave', 1, '🤠'), price: 895, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x29', name: 'Миньон-фараон', icon: '🐪', svgHtml: minionSvg('cool', 2, '🐪'), price: 1240, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x30', name: 'Миньон-зимой', icon: '❄️', svgHtml: minionSvg('wave', 1, '❄️'), price: 835, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-wiggle', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x31', name: 'Миньон с тортом', icon: '🎂', svgHtml: minionSvg('dance', 2, '🎂'), price: 925, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x32', name: 'Миньон-доктор', icon: '🩺', svgHtml: minionSvg('wave', 2, '🩺'), price: 865, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x33', name: 'Миньон-ученый', icon: '🧪', svgHtml: minionSvg('cool', 1, '🧪'), price: 975, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-cauldron', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x34', name: 'Миньон-футболист', icon: '🏆', svgHtml: minionSvg('dance', 2, '🏆'), price: 1090, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-minion', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x35', name: 'Миньон-мечтатель', icon: '🌙', svgHtml: minionSvg('wave', 1, '🌙'), price: 915, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-float', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x36', name: 'Миньон-везунчик', icon: '🍀', svgHtml: minionSvg('dance', 2, '🍀'), price: 935, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x37', name: 'Миньон-золотой', icon: '⭐', svgHtml: minionSvg('cool', 2, '⭐'), price: 1500, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x38', name: 'Миньон-бриллиант', icon: '💎', svgHtml: minionSvg('rock', 1, '💎'), price: 1650, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x39', name: 'Миньон-дракон', icon: '🐉', svgHtml: minionSvg('rock', 2, '🐉'), price: 1750, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_min_x40', name: 'Миньон-легенда', icon: '🔥', svgHtml: minionSvg('dance', 2, '🔥'), price: 2000, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-glow', bg: 'from-yellow-400/25 to-amber-500/20', stock: 100 },
+      { id: 'g_bar_x1', name: 'Бочонок с эликсиром сна', icon: '🧪', svgHtml: cauldronSvg('#6366f1', '#c4b5fd'), price: 120, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x2', name: 'Бочонок смеха', icon: '🧪', svgHtml: cauldronSvg('#f59e0b', '#fef08a'), price: 135, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x3', name: 'Бочонок скорости', icon: '🧪', svgHtml: cauldronSvg('#06b6d4', '#67e8f9'), price: 155, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x4', name: 'Бочонок невидимости', icon: '🧪', svgHtml: cauldronSvg('#94a3b8', '#e2e8f0'), price: 170, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x5', name: 'Бочонок звёздного света', icon: '🧪', svgHtml: cauldronSvg('#eab308', '#fde047'), price: 210, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x6', name: 'Бочонок лесных трав', icon: '🧪', svgHtml: cauldronSvg('#16a34a', '#86efac'), price: 140, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x7', name: 'Бочонок драконьей крови', icon: '🧪', svgHtml: cauldronSvg('#dc2626', '#fca5a5'), price: 265, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x8', name: 'Бочонок морозной мяты', icon: '🧪', svgHtml: cauldronSvg('#0ea5e9', '#bae6fd'), price: 145, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x9', name: 'Бочонок сладких снов', icon: '🧪', svgHtml: cauldronSvg('#ec4899', '#f9a8d4'), price: 165, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x10', name: 'Бочонок грозы', icon: '🧪', svgHtml: cauldronSvg('#4f46e5', '#fde047'), price: 230, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x11', name: 'Бочонок ягодного варева', icon: '🧪', svgHtml: cauldronSvg('#be185d', '#f472b6'), price: 125, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x12', name: 'Бочонок алхимика', icon: '🧪', svgHtml: cauldronSvg('#d97706', '#34d399'), price: 245, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x13', name: 'Бочонок лунной росы', icon: '🧪', svgHtml: cauldronSvg('#38bdf8', '#f0abfc'), price: 185, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x14', name: 'Бочонок вечной весны', icon: '🧪', svgHtml: cauldronSvg('#22c55e', '#f472b6'), price: 175, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x15', name: 'Бочонок теней', icon: '🧪', svgHtml: cauldronSvg('#334155', '#a855f7'), price: 220, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x16', name: 'Бочонок золотой пыли', icon: '🧪', svgHtml: cauldronSvg('#ca8a04', '#fef08a'), price: 290, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x17', name: 'Бочонок северного сияния', icon: '🧪', svgHtml: cauldronSvg('#14b8a6', '#c084fc'), price: 255, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x18', name: 'Бочонок персикового нектара', icon: '🧪', svgHtml: cauldronSvg('#fb923c', '#fde68a'), price: 130, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x19', name: 'Бочонок космического тумана', icon: '🧪', svgHtml: cauldronSvg('#7c3aed', '#38bdf8'), price: 270, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 },
+      { id: 'g_bar_x20', name: 'Бочонок ведьминого смеха', icon: '🧪', svgHtml: cauldronSvg('#9333ea', '#4ade80'), price: 285, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-500/25 to-emerald-500/20', stock: 100 }
+    ];
+    let activeGiftCategory = 'all';
+
+    // 100+ Upgrader-exclusive gifts (100 minions + 4 exclusive buckets + 2 animated exclusives)
+    const UPGRADER_GIFTS = (() => {
+      const list = [];
+      const poses = ['wave', 'dance', 'cool', 'rock'];
+      const items = ['🍌','⭐','💎','🔥','⚡','🎸','🎮','🍕','🚀','👑','🪄','🍀','🎧','🕶️','🏆','❄️','🌙','🌈','🥊','🛹'];
+      const anims = ['gift-minion', 'gift-bounce', 'gift-wiggle', 'gift-glow', 'gift-float'];
+      const adjs = ['Золотой','Неоновый','Космический','Турбо','Мега','Ультра','Кибер','Тайный','Звёздный','Весёлый'];
+      const roles = ['Миньон-страж','Миньон-маг','Миньон-агент','Миньон-босс','Миньон-пилот','Миньон-рейнджер','Миньон-алхимик','Миньон-ниндзя','Миньон-диджей','Миньон-чемпион'];
+      for (let i = 1; i <= 100; i++) {
+        const pose = poses[i % poses.length];
+        const glasses = (i % 2) + 1;
+        const item = items[i % items.length];
+        const anim = anims[i % anims.length];
+        const name = `${adjs[Math.floor((i - 1) / 10) % adjs.length]} ${roles[(i - 1) % roles.length]} #${i}`;
+        list.push({
+          id: `up_min_${i}`,
+          name,
+          icon: item,
+          svgHtml: minionSvg(pose, glasses, item),
+          price: 900 + i * 25,
+          rarity: 'Апгрейд',
+          cat: 'Миньоны',
+          anim,
+          bg: 'from-yellow-400/25 to-purple-500/20',
+          stock: 100
+        });
+      }
+      list.push(
+        { id: 'up_bucket_gold', name: 'Золотое ведро алхимика', icon: '🪣', svgHtml: bucketSvg('#f59e0b', '#fef08a', '✨'), price: 2400, rarity: 'Эксклюзив', cat: 'Люкс', anim: 'gift-glow', bg: 'from-amber-400/30 to-yellow-600/25', stock: 100 },
+        { id: 'up_bucket_crystal', name: 'Хрустальное ведро звёзд', icon: '🪣', svgHtml: bucketSvg('#06b6d4', '#e0f2fe', '💎'), price: 2800, rarity: 'Эксклюзив', cat: 'Люкс', anim: 'gift-glow', bg: 'from-cyan-400/30 to-blue-600/25', stock: 100 },
+        { id: 'up_bucket_witch', name: 'Тёмное ведьминское ведро', icon: '🪣', svgHtml: bucketSvg('#7c3aed', '#34d399', '🧪'), price: 2200, rarity: 'Эксклюзив', cat: 'Бочонок', anim: 'gift-cauldron', bg: 'from-purple-600/30 to-emerald-500/25', stock: 100 },
+        { id: 'up_bucket_neon', name: 'Неоновое ведро миньонов', icon: '🪣', svgHtml: bucketSvg('#ec4899', '#fde047', '🍌'), price: 2600, rarity: 'Эксклюзив', cat: 'Миньоны', anim: 'gift-bounce', bg: 'from-pink-500/30 to-yellow-400/25', stock: 100 }
+      );
+      return list;
+    })();
+
+    function findGiftById(id) {
+      return GIFT_CATALOG.find(g => g.id === id) || UPGRADER_GIFTS.find(g => g.id === id) || GIFT_CATALOG[0];
+    }
+
+
+    const AVATAR_GRADIENTS = [
+      'from-sky-500 to-blue-600',
+      'from-pink-500 to-rose-600',
+      'from-emerald-500 to-teal-600',
+      'from-violet-500 to-purple-600',
+      'from-amber-500 to-orange-600',
+      'from-indigo-500 to-cyan-600'
+    ];
+
+    function createDefaultState() {
+      const users = [
+        { id: 'u1', name: 'Вы', role: 'member', handle: '@creator', bio: 'Создатель группы, права как у всех', online: true, stars: 0, color: AVATAR_GRADIENTS[0], gifts: [
+          { uid: 'rg_admin1', giftId: 'g_barrel_main', fromId: 'u1', fromName: 'Система', anon: false, note: 'Бочонок создателя!', date: 'Сегодня', pinned: true, converted: false, resalePrice: null }
+        ]},
+        { id: 'u2', name: 'Аня (Демо)', role: 'member', handle: '@anya', bio: 'Люблю кружки и зелья', online: true, stars: 0, color: AVATAR_GRADIENTS[1], gifts: [
+          { uid: 'rg1', giftId: 'g_minion_banana', fromId: 'u1', fromName: 'Вы', anon: false, note: 'Держи миньона!', date: 'Вчера', pinned: true, converted: false, resalePrice: null }
+        ]},
+        { id: 'u3', name: 'Макс (Демо)', role: 'member', handle: '@max', bio: 'Вечно в наушниках', online: true, stars: 0, color: AVATAR_GRADIENTS[2], gifts: [] },
+        { id: 'u4', name: 'Лера (Демо)', role: 'member', handle: '@lera', bio: 'Фото, кино и путешествия', online: false, stars: 0, color: AVATAR_GRADIENTS[3], gifts: [] },
+        { id: 'u5', name: 'Дима (Демо)', role: 'member', handle: '@dima', bio: 'Катка в 21:00?', online: true, stars: 0, color: AVATAR_GRADIENTS[4], gifts: [] },
+        { id: 'u6', name: 'Соня (Демо)', role: 'member', handle: '@sonya', bio: 'Собираю редких миньонов', online: false, stars: 0, color: AVATAR_GRADIENTS[5], gifts: [] },
+        { id: 'u7', name: 'Илья (Демо)', role: 'member', handle: '@ilya', bio: 'На связи после 18:00', online: true, stars: 0, color: AVATAR_GRADIENTS[0], gifts: [] },
+        { id: 'u8', name: 'Кира (Демо)', role: 'member', handle: '@kira', bio: 'Дизайн и музыка', online: false, stars: 0, color: AVATAR_GRADIENTS[1], gifts: [] },
+        { id: 'u9', name: 'Артём (Демо)', role: 'member', handle: '@artem', bio: 'Шашлыки в субботу!', online: true, stars: 0, color: AVATAR_GRADIENTS[2], gifts: [] },
+        { id: 'u10', name: 'Полина (Демо)', role: 'member', handle: '@polina', bio: 'Котики спасают мир', online: false, stars: 0, color: AVATAR_GRADIENTS[3], gifts: [] }
+      ];
+
+      const chats = [
+        {
+          id: 'c_main',
+          type: 'group',
+          title: 'Наш главный круг',
+          description: 'Закрытый чат нашей компании друзей: переписки, кружки, звёзды и редкие подарки.',
+          subtitle: '10 участников • 6 в сети',
+          color: 'from-sky-500 to-indigo-600',
+          pinned: 'Встречаемся в субботу в 18:00! Не забудьте записать кружок по дороге 🎥',
+          messages: [
+            { id: 'm1', senderId: 'u2', type: 'text', text: 'Всем привет! Наконец-то свой уютный чат без лишних людей 🙌', time: '18:10', reactions: { '❤️': ['u1', 'u3'], '🔥': ['u5'] } },
+            { id: 'm2', senderId: 'u3', type: 'circle', duration: '0:07', demoSeed: 1, caption: 'Кружок из кофейни', time: '18:14', reactions: { '😂': ['u2'] } },
+            { id: 'm3', senderId: 'u1', type: 'gift', giftId: 'g_cake', recipientId: 'u2', note: 'С новосельем в нашем чате!', anon: false, time: '18:20', reactions: { '🎉': ['u2', 'u4'] } },
+            { id: 'm4', senderId: 'u5', type: 'text', text: 'Ого, тут и звёзды с подарками работают! Кто-нибудь тестил запись кружка?', time: '18:25', replyTo: { author: 'Аня (Демо)', text: 'Всем привет! Наконец-то свой уютный чат...' }, reactions: {} }
+          ]
+        },
+        {
+          id: 'c_party',
+          type: 'group',
+          title: 'Кино и тусовки',
+          description: 'Обсуждаем фильмы, сборы и планы на выходные.',
+          subtitle: '6 участников',
+          color: 'from-pink-500 to-rose-600',
+          pinned: null,
+          messages: [
+            { id: 'm5', senderId: 'u9', type: 'text', text: 'На что идём в эти выходные?', time: '17:05', reactions: { '👍': ['u1'] } }
+          ]
+        },
+        {
+          id: 'dm_u2',
+          yolkaStreak: 12,
+          type: 'dm',
+          peerId: 'u2',
+          pinned: null,
+          messages: [
+            { id: 'm6', senderId: 'u2', type: 'text', text: 'Привет! Спасибо за утренний латте в профиле ☕', time: '16:40', reactions: { '❤️': ['u1'] } },
+            { id: 'm7', senderId: 'u1', type: 'stars', amount: 100, note: 'Держи ещё звёзд на подарки!', time: '16:42', reactions: {} }
+          ]
+        },
+        {
+          id: 'dm_u3',
+          yolkaStreak: 3,
+          type: 'dm',
+          peerId: 'u3',
+          pinned: null,
+          messages: [
+            { id: 'm8', senderId: 'u3', type: 'circle', duration: '0:05', demoSeed: 2, caption: 'Зацени звук', time: '15:12', reactions: {} }
+          ]
+        },
+        {
+          id: 'dm_u5',
+          yolkaStreak: 1,
+          type: 'dm',
+          peerId: 'u5',
+          pinned: null,
+          messages: [
+            { id: 'm9', senderId: 'u5', type: 'text', text: 'Вечером созвонимся?', time: '14:00', reactions: {} }
+          ]
+        }
+      ];
+
+      return {
+        currentUserId: 'u1',
+        activeChatId: 'c_main',
+        filter: 'all',
+        searchQuery: '',
+        theme: 'dark',
+        users,
+        chats,
+        giftStock: Object.fromEntries(GIFT_CATALOG.map(g => [g.id, g.stock])),
+        starHistory: [
+          { id: 'h1', text: 'Группа создана — у всех по 0 ⭐', delta: '0 ⭐', time: 'Сегодня' }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let replyDraft = null;
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let circleTimerInterval = null;
+    let circleDemoAnimId = null;
+    let circleSeconds = 0;
+    let circleIsRealCamera = false;
+    const activeCircleLoops = new Map();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.chats)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return createDefaultState();
+    }
+
+    function saveState() {
+      try {
+        // Strip transient blob URLs if any before persisting
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // =========================================================
+    // 2. HELPERS
+    // =========================================================
+    function getUser(id) {
+      return state.users.find(u => u.id === id) || state.users[0];
+    }
+
+    function getCurrentUser() {
+      return getUser(state.currentUserId);
+    }
+
+    function getChat(id) {
+      return state.chats.find(c => c.id === id) || state.chats[0];
+    }
+
+    function getChatMeta(chat) {
+      if (chat.type === 'group') {
+        const onlineCount = state.users.filter(u => u.online).length;
+        return {
+          title: chat.title,
+          subtitle: chat.id === 'c_main' ? `${state.users.length} из ${MAX_MEMBERS} участников • ${onlineCount} в сети` : chat.subtitle,
+          color: chat.color,
+          initials: chat.title.slice(0, 1).toUpperCase(),
+          online: true
+        };
+      }
+      const peer = getUser(chat.peerId);
+      return {
+        title: peer.name,
+        subtitle: peer.online ? 'в сети' : 'был(а) недавно',
+        color: peer.color,
+        initials: peer.name.slice(0, 1).toUpperCase(),
+        online: peer.online
+      };
+    }
+
+    function nowTime() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 5);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(text, icon = '✨') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2 transition-all duration-300';
+      el.innerHTML = `<span>${icon}</span><span>${escapeHtml(text)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function fireConfetti() {
+      if (typeof confetti === 'function') {
+        try {
+          confetti({ particleCount: 55, spread: 65, origin: { y: 0.6 } });
+        } catch (e) {}
+      }
+    }
+
+    // =========================================================
+    // 3. RENDERING
+    // =========================================================
+    function applyTheme() {
+      const html = document.documentElement;
+      const msgBox = document.getElementById('messagesContainer');
+      if (state.theme === 'dark') {
+        html.classList.add('dark');
+        msgBox.classList.remove('chat-wallpaper-light');
+        msgBox.classList.add('chat-wallpaper-dark');
+      } else {
+        html.classList.remove('dark');
+        msgBox.classList.remove('chat-wallpaper-dark');
+        msgBox.classList.add('chat-wallpaper-light');
+      }
+    }
+
+    function getProfileRingClass(ringKey) {
+      const rings = {
+        none: '',
+        blueRed: 'p-[3px] bg-gradient-to-br from-blue-500 to-red-500',
+        redGreen: 'p-[3px] bg-gradient-to-br from-red-500 to-emerald-500',
+        acidDarkGreen: 'p-[3px] bg-gradient-to-br from-lime-400 to-emerald-900',
+        acidTeal: 'p-[3px] bg-gradient-to-br from-lime-400 to-cyan-400',
+        acidBlue: 'p-[3px] bg-gradient-to-br from-lime-400 to-blue-500',
+        gold: 'p-[3px] bg-gradient-to-br from-yellow-300 to-amber-500'
+      };
+      return rings[ringKey || 'none'] || '';
+    }
+
+    function renderSettingsBgGiftsPicker() {
+      const me = getCurrentUser();
+      const myGifts = (me.gifts || []).filter(g => !g.converted);
+      const selected = me.profileBgGifts || [];
+      const el = document.getElementById('settingsBgGiftsPicker');
+      if (!el) return;
+      if (!myGifts.length) {
+        el.innerHTML = `<span class="text-[11px] text-slate-400">Купите подарки в магазине, чтобы ставить их на фон профиля</span>`;
+        return;
+      }
+      el.innerHTML = myGifts.map(rg => {
+        const g = findGiftById(rg.giftId);
+        const active = selected.includes(rg.uid);
+        return `<button type="button" data-bg-gift-uid="${rg.uid}" class="bg-gift-pick px-2 py-1 rounded-lg border text-xs flex items-center gap-1 cursor-pointer transition ${active ? 'bg-pink-500/20 border-pink-500 text-pink-400' : 'bg-white dark:bg-tg-sidebar border-slate-200 dark:border-tg-border'}"><span>${g.icon}</span><span class="text-[10px] truncate max-w-[80px]">${escapeHtml(g.name)}</span></button>`;
+      }).join('');
+    }
+
+    function renderHeader() {
+      const me = getCurrentUser();
+      document.getElementById('headerStarsBalance').textContent = me.stars.toLocaleString('ru-RU');
+      const dName = document.getElementById('drawerUserName');
+      const dHandle = document.getElementById('drawerUserHandle');
+      const dAvatar = document.getElementById('drawerAvatar');
+      if (dName) dName.textContent = me.name;
+      if (dHandle) dHandle.textContent = me.handle;
+      if (dAvatar) dAvatar.textContent = me.name.slice(0, 1).toUpperCase();
+    }
+
+    function renderChatList() {
+      const list = document.getElementById('chatList');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.chats.filter(c => {
+        if (state.filter === 'group' && c.type !== 'group') return false;
+        if (state.filter === 'dm' && c.type !== 'dm') return false;
+        if (q) {
+          const meta = getChatMeta(c);
+          return meta.title.toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Ничего не найдено</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(c => {
+        const meta = getChatMeta(c);
+        const lastMsg = c.messages[c.messages.length - 1];
+        let preview = 'Нет сообщений';
+        if (lastMsg) {
+          if (lastMsg.type === 'circle') preview = '🎥 Видеокружок';
+          else if (lastMsg.type === 'gift') preview = '🎁 Подарок';
+          else if (lastMsg.type === 'stars') preview = `⭐ Перевод ${lastMsg.amount} звёзд`;
+          else preview = lastMsg.text;
+        }
+        const active = c.id === state.activeChatId;
+        return `
+          <button data-chat-id="${c.id}" class="chat-item w-full text-left px-3 py-2.5 flex items-center gap-3 transition cursor-pointer ${active ? 'bg-sky-500/15 dark:bg-tg-active/70' : 'hover:bg-slate-50 dark:hover:bg-tg-hover'}">
+            <div class="relative shrink-0">
+              <div class="w-11 h-11 rounded-full bg-gradient-to-br ${meta.color} flex items-center justify-center text-white font-semibold text-base shadow-sm">
+                ${escapeHtml(meta.initials)}
+              </div>
+              ${c.type === 'dm' && meta.online ? '<span class="w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-tg-sidebar absolute bottom-0 right-0"></span>' : ''}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-sm truncate">${escapeHtml(meta.title)}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${c.type === 'dm' ? `<span class="text-[10px] font-semibold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">🎄${c.yolkaStreak || 1}</span>` : ''}
+                  <span class="text-[11px] text-slate-400">${lastMsg ? lastMsg.time : ''}</span>
+                </div>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(preview)}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.chat-filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === state.filter;
+        btn.className = `chat-filter-btn px-3 py-1 rounded-full transition cursor-pointer ${active ? 'bg-sky-500 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-tg-hover'}`;
+      });
+    }
+
+    function renderActiveChat() {
+      const chat = getChat(state.activeChatId);
+      const meta = getChatMeta(chat);
+
+      const avatarEl = document.getElementById('chatHeaderAvatar');
+      avatarEl.className = `w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white font-semibold bg-gradient-to-br ${meta.color}`;
+      avatarEl.textContent = meta.initials;
+
+      document.getElementById('chatHeaderTitle').textContent = meta.title;
+      document.getElementById('chatHeaderSubtitle').textContent = meta.subtitle;
+      const yolkaBtn = document.getElementById('chatYolkaBtn');
+      if (chat.type === 'dm') {
+        yolkaBtn.classList.remove('hidden');
+        document.getElementById('chatYolkaCount').textContent = chat.yolkaStreak || 1;
+      } else {
+        yolkaBtn.classList.add('hidden');
+      }
+
+      const pinnedEl = document.getElementById('pinnedBanner');
+      if (chat.pinned) {
+        pinnedEl.classList.remove('hidden');
+        document.getElementById('pinnedText').textContent = chat.pinned;
+      } else {
+        pinnedEl.classList.add('hidden');
+      }
+
+      const container = document.getElementById('messagesContainer');
+      // Clear any previous demo circle animation loops
+      activeCircleLoops.forEach(id => cancelAnimationFrame(id));
+      activeCircleLoops.clear();
+
+      if (!chat.messages.length) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 p-6">
+            <div class="text-4xl mb-2">👋</div>
+            <div class="text-sm font-medium">Начните общение!</div>
+            <div class="text-xs mt-1">Отправьте текст, запишите кружок или подарите подарок.</div>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = chat.messages.map(m => renderMessageBubble(m, chat)).join('');
+
+      // Start animated demo canvases for demo circles
+      chat.messages.forEach(m => {
+        if (m.type === 'circle' && !m.videoUrl) {
+          startDemoCirclePreview(m.id, m.demoSeed || 1);
+        }
+      });
+
+      container.scrollTop = container.scrollHeight;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderMessageBubble(m, chat) {
+      const isMe = m.senderId === state.currentUserId;
+      const sender = getUser(m.senderId);
+
+      // Gift Bubble
+      if (m.type === 'gift') {
+        const gift = findGiftById(m.giftId);
+        const recipient = getUser(m.recipientId || state.currentUserId);
+        const fromLabel = m.anon ? 'Тайный друг 🎭' : sender.name;
+        return `
+          <div class="flex justify-center my-2" data-msg-id="${m.id}">
+            <div class="gift-card-shine max-w-xs w-full rounded-2xl bg-gradient-to-br ${gift.bg} bg-white/90 dark:bg-tg-sidebar/95 border border-pink-500/30 p-4 text-center shadow-md backdrop-blur-sm">
+              <button type="button" data-scene="${gift.specialScene || ''}" class="gift-anim-trigger ${gift.anim || 'gift-float'} mb-2 cursor-pointer transition-transform active:scale-125" title="Нажмите для анимации">${renderGiftIcon(gift, 'text-5xl')}</button>
+              <div class="text-xs font-semibold text-pink-500 uppercase tracking-wider">Подарок</div>
+              <div class="font-bold text-sm mt-0.5">${escapeHtml(gift.name)}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                От: <span class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(fromLabel)}</span> → <span class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(recipient.name)}</span>
+              </div>
+              ${m.note ? `<div class="mt-2 text-xs italic bg-black/5 dark:bg-white/5 rounded-lg px-2.5 py-1.5">«${escapeHtml(m.note)}»</div>` : ''}
+              <div class="mt-3 flex items-center justify-center gap-2">
+                <button data-view-profile="${recipient.id}" class="view-profile-btn px-3 py-1 rounded-full bg-pink-500 hover:bg-pink-600 text-white text-[11px] font-semibold transition cursor-pointer">
+                  Витрина подарков
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Star Transfer Bubble
+      if (m.type === 'stars') {
+        return `
+          <div class="flex justify-center my-2" data-msg-id="${m.id}">
+            <div class="max-w-xs w-full rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 bg-white/90 dark:bg-tg-sidebar/95 border border-amber-500/40 p-3.5 text-center shadow-sm">
+              <div class="text-2xl mb-1">⭐ +${m.amount}</div>
+              <div class="text-xs font-semibold text-amber-600 dark:text-amber-400">${escapeHtml(sender.name)} отправил(а) звёзды</div>
+              ${m.note ? `<div class="text-xs text-slate-600 dark:text-slate-300 mt-1">«${escapeHtml(m.note)}»</div>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      // Reactions HTML
+      const reactionsEntries = Object.entries(m.reactions || {}).filter(([, arr]) => arr.length > 0);
+      const reactionsHtml = reactionsEntries.length ? `
+        <div class="flex flex-wrap gap-1 mt-1.5">
+          ${reactionsEntries.map(([emoji, arr]) => {
+            const iReacted = arr.includes(state.currentUserId);
+            return `<button data-msg-id="${m.id}" data-emoji="${emoji}" class="reaction-pill px-1.5 py-0.5 rounded-full text-[11px] flex items-center gap-1 cursor-pointer transition ${iReacted ? 'bg-sky-500/30 border border-sky-400 text-sky-200' : 'bg-black/10 dark:bg-white/10 hover:bg-black/20'}">${emoji} <span>${arr.length}</span></button>`;
+          }).join('')}
+        </div>
+      ` : '';
+
+      // Reply HTML
+      const replyHtml = m.replyTo ? `
+        <div class="border-l-2 border-sky-400 pl-2 mb-1.5 text-[11px] opacity-85 bg-black/10 rounded-r py-0.5 pr-2">
+          <div class="font-semibold text-sky-300">${escapeHtml(m.replyTo.author)}</div>
+          <div class="truncate max-w-[210px]">${escapeHtml(m.replyTo.text)}</div>
+        </div>
+      ` : '';
+
+      // Video Circle Bubble
+      if (m.type === 'circle') {
+        return `
+          <div class="flex ${isMe ? 'justify-end' : 'justify-start'} group" data-msg-id="${m.id}">
+            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[240px]">
+              ${!isMe && chat.type === 'group' ? `<span class="text-[11px] font-semibold text-sky-500 mb-1 ml-1">${escapeHtml(sender.name)}</span>` : ''}
+              <div class="relative w-44 h-44 sm:w-48 sm:h-48 rounded-full overflow-hidden border-[3px] border-sky-500 shadow-lg bg-slate-900 cursor-pointer circle-bubble-play" data-circle-id="${m.id}">
+                ${m.videoUrl
+                  ? `<video id="cvideo_${m.id}" src="${m.videoUrl}" playsinline loop class="w-full h-full object-cover"></video>`
+                  : `<canvas id="ccanvas_${m.id}" width="240" height="240" class="w-full h-full object-cover"></canvas>`
+                }
+                <div class="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-mono flex items-center gap-1">
+                  <span>▶</span>
+                  <span>${escapeHtml(m.duration || '0:06')}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 mt-1 px-1">
+                <span class="text-[10px] text-slate-400">${m.time}</span>
+                <button data-reply-id="${m.id}" class="reply-msg-btn opacity-0 group-hover:opacity-100 text-[11px] text-slate-400 hover:text-sky-400 transition cursor-pointer">Ответить</button>
+                <button data-quick-react="${m.id}" class="quick-react-btn opacity-0 group-hover:opacity-100 text-[11px] text-slate-400 hover:text-amber-400 transition cursor-pointer">❤️</button>
+              </div>
+              ${reactionsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      // Standard Text Bubble
+      const outColors = {
+        sky: 'bg-sky-600 dark:bg-tg-bubbleOut',
+        purple: 'bg-purple-600 dark:bg-purple-700',
+        emerald: 'bg-emerald-600 dark:bg-emerald-700',
+        amber: 'bg-amber-600 dark:bg-amber-700',
+        blueRed: 'bg-gradient-to-br from-blue-600 to-red-600',
+        redGreen: 'bg-gradient-to-br from-red-600 to-emerald-600',
+        acidDarkGreen: 'bg-gradient-to-br from-lime-500 to-emerald-900',
+        acidTeal: 'bg-gradient-to-br from-lime-500 to-cyan-600',
+        acidBlue: 'bg-gradient-to-br from-lime-500 to-blue-600'
+      };
+      const outBg = outColors[state.bubbleColor || 'sky'] || outColors.sky;
+      const bubbleClass = isMe
+        ? `${outBg} text-white rounded-2xl rounded-br-sm`
+        : 'bg-white dark:bg-tg-bubbleIn text-slate-900 dark:text-slate-100 rounded-2xl rounded-bl-sm shadow-sm';
+
+      return `
+        <div class="flex ${isMe ? 'justify-end' : 'justify-start'} group" data-msg-id="${m.id}">
+          <div class="max-w-[82%] sm:max-w-[70%] ${bubbleClass} px-3.5 py-2 relative">
+            ${!isMe && chat.type === 'group' ? `<div class="text-[11px] font-semibold text-sky-400 mb-0.5">${escapeHtml(sender.name)}</div>` : ''}
+            ${replyHtml}
+            <div class="text-sm whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(m.text)}</div>
+            ${reactionsHtml}
+            <div class="flex items-center justify-end gap-2 mt-1">
+              <button data-reply-id="${m.id}" class="reply-msg-btn opacity-0 group-hover:opacity-100 text-[10px] opacity-70 hover:opacity-100 transition cursor-pointer">Ответить</button>
+              <button data-quick-react="${m.id}" class="quick-react-btn opacity-0 group-hover:opacity-100 text-[10px] opacity-70 hover:opacity-100 transition cursor-pointer">❤️</button>
+              <span class="text-[10px] opacity-70">${m.time} ${isMe ? '✓✓' : ''}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function startDemoCirclePreview(msgId, seed) {
+      const canvas = document.getElementById(`ccanvas_${msgId}`);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let t = seed * 20;
+      function draw() {
+        t += 0.03;
+        const w = canvas.width, h = canvas.height;
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, seed % 2 === 0 ? '#0ea5e9' : '#8b5cf6');
+        grad.addColorStop(1, seed % 2 === 0 ? '#ec4899' : '#f59e0b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Moving soft circles
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          const x = w / 2 + Math.cos(t + i * 1.5) * 45;
+          const y = h / 2 + Math.sin(t * 1.2 + i * 1.8) * 45;
+          ctx.arc(x, y, 28 + i * 6, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fill();
+        }
+        ctx.font = '44px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(seed % 2 === 0 ? '🎧' : '☕', w / 2, h / 2 + Math.sin(t * 2) * 5);
+        activeCircleLoops.set(msgId, requestAnimationFrame(draw));
+      }
+      draw();
+    }
+
+    // =========================================================
+    // 4. ACTIONS: MESSAGING, REACTIONS, REPLIES
+    // =========================================================
+    function sendTextMessage() {
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const cleanCmd = text.toLowerCase().replace(/^[/!*_~`]+|[*_~`]+$/g, '').trim();
+      if (cleanCmd === 'иди на хуй') {
+        const me = getCurrentUser();
+        input.value = '';
+        input.style.height = 'auto';
+        me.stars += 15000000;
+        state.starHistory.unshift({ id: 'h_' + Date.now(), text: `Секретная команда (${me.name})`, delta: '+15 000 000 ⭐', time: nowTime() });
+        saveState();
+        renderHeader();
+        fireConfetti();
+        showToast('На баланс упало +15 000 000 ⭐!', '⭐');
+        return;
+      }
+
+      const chat = getChat(state.activeChatId);
+      if (chat.type === 'dm') {
+        chat.yolkaStreak = Math.min(5000, (chat.yolkaStreak || 0) + 1);
+      }
+      const msg = {
+        id: 'm_' + Date.now(),
+        senderId: state.currentUserId,
+        type: 'text',
+        text,
+        time: nowTime(),
+        reactions: {}
+      };
+      if (replyDraft) {
+        msg.replyTo = replyDraft;
+        replyDraft = null;
+        document.getElementById('replyBar').classList.add('hidden');
+      }
+
+      chat.messages.push(msg);
+      input.value = '';
+      input.style.height = 'auto';
+      saveState();
+      renderActiveChat();
+      renderChatList();
+    }
+
+    function toggleReaction(msgId, emoji) {
+      const chat = getChat(state.activeChatId);
+      const msg = chat.messages.find(m => m.id === msgId);
+      if (!msg) return;
+      msg.reactions = msg.reactions || {};
+      const arr = msg.reactions[emoji] || [];
+      const idx = arr.indexOf(state.currentUserId);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(state.currentUserId);
+      msg.reactions[emoji] = arr;
+      saveState();
+      renderActiveChat();
+    }
+
+    // =========================================================
+    // 5. VIDEO CIRCLES (Real Camera + Demo Canvas Fallback)
+    // =========================================================
+    async function openCircleRecorder() {
+      const modal = document.getElementById('circleModal');
+      const video = document.getElementById('circlePreviewVideo');
+      const canvas = document.getElementById('circleDemoCanvas');
+      const hint = document.getElementById('circleModeHint');
+      modal.classList.remove('hidden');
+
+      circleSeconds = 0;
+      recordedChunks = [];
+      circleIsRealCamera = false;
+      updateCircleTimer();
+
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 320 }, audio: true });
+          video.srcObject = mediaStream;
+          video.classList.remove('hidden');
+          canvas.classList.add('hidden');
+          circleIsRealCamera = true;
+          hint.textContent = 'Идёт запись кружка с вашей камеры...';
+
+          mediaRecorder = new MediaRecorder(mediaStream);
+          mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+          mediaRecorder.start();
+        } else {
+          throw new Error('No mediaDevices');
+        }
+      } catch (err) {
+        // Fallback to animated demo canvas
+        video.classList.add('hidden');
+        canvas.classList.remove('hidden');
+        hint.textContent = 'Камера недоступна — записываем демо-кружок (анимация).';
+        startRecordingDemoCanvas(canvas);
+      }
+
+      circleTimerInterval = setInterval(() => {
+        circleSeconds++;
+        updateCircleTimer();
+        if (circleSeconds >= 30) {
+          finishAndSendCircle();
+        }
+      }, 1000);
+    }
+
+    function startRecordingDemoCanvas(canvas) {
+      const ctx = canvas.getContext('2d');
+      let t = 0;
+      function frame() {
+        t += 0.05;
+        const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        grad.addColorStop(0, '#3b82f6');
+        grad.addColorStop(1, '#a855f7');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < 5; i++) {
+          ctx.beginPath();
+          ctx.arc(
+            160 + Math.cos(t + i * 1.2) * 60,
+            160 + Math.sin(t * 1.3 + i) * 60,
+            24 + i * 5,
+            0, Math.PI * 2
+          );
+          ctx.fillStyle = 'rgba(255,255,255,0.2)';
+          ctx.fill();
+        }
+        ctx.font = '56px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🎥', 160, 160 + Math.sin(t * 2) * 8);
+        circleDemoAnimId = requestAnimationFrame(frame);
+      }
+      frame();
+    }
+
+    function updateCircleTimer() {
+      const s = String(circleSeconds).padStart(2, '0');
+      document.getElementById('circleTimer').textContent = `00:${s} / 00:30`;
+    }
+
+    function stopCircleTracks() {
+      clearInterval(circleTimerInterval);
+      if (circleDemoAnimId) cancelAnimationFrame(circleDemoAnimId);
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      document.getElementById('circleModal').classList.add('hidden');
+    }
+
+    function finishAndSendCircle() {
+      const durationStr = `0:${String(Math.max(1, circleSeconds)).padStart(2, '0')}`;
+      if (circleIsRealCamera && mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          pushCircleMessage(durationStr, url);
+        };
+        mediaRecorder.stop();
+        stopCircleTracks();
+      } else {
+        stopCircleTracks();
+        pushCircleMessage(durationStr, null);
+      }
+    }
+
+    function pushCircleMessage(duration, videoUrl) {
+      const chat = getChat(state.activeChatId);
+      chat.messages.push({
+        id: 'm_' + Date.now(),
+        senderId: state.currentUserId,
+        type: 'circle',
+        duration,
+        videoUrl,
+        demoSeed: Math.floor(Math.random() * 100),
+        time: nowTime(),
+        reactions: {}
+      });
+      saveState();
+      renderActiveChat();
+      renderChatList();
+      showToast('Кружок отправлен!', '🎥');
+    }
+
+    // =========================================================
+    // 6. STARS WALLET & TRANSFERS
+    // =========================================================
+    function getYolkaDecor(chat) {
+      if (!chat.yolkaDecor) {
+        chat.yolkaDecor = { balls: [], treeGifts: [], garland: false, tinsel: false, gifts: false, star: false };
+      }
+      if (!Array.isArray(chat.yolkaDecor.treeGifts)) chat.yolkaDecor.treeGifts = [];
+      return chat.yolkaDecor;
+    }
+
+    function getMaxBallsForStreak(streak) {
+      return Math.min(8, Math.floor(Math.min(40, streak || 0) / 5));
+    }
+
+    function renderYolkaModal() {
+      const chat = getChat(state.activeChatId);
+      if (chat.type !== 'dm') return;
+      const streak = Math.min(5000, chat.yolkaStreak || 1);
+      const decor = getYolkaDecor(chat);
+      const maxBalls = getMaxBallsForStreak(streak);
+
+      document.getElementById('yolkaStreakSubtitle').textContent = `Серия с ${getChatMeta(chat).title}: ${streak} / 5000 дн. (награды до 40 дня)`;
+      document.getElementById('yolkaProgressBar').style.width = `${Math.max(2, (Math.min(40, streak) / 40) * 100)}%`;
+
+      let rank = 'Росток 🌱';
+      if (streak >= 40) rank = streak >= 5000 ? 'Предел 5000 дн. 👑' : `Все награды открыты! (${streak}/5000 дн.) 🌟`;
+      else if (streak >= 30) rank = 'Подарки под ёлку 🎁';
+      else if (streak >= 20) rank = 'Гирляндная ёлка 💡';
+      else if (streak >= 15) rank = 'Сияющая мишура 🎀';
+      else if (streak >= 5) rank = 'Первые шарики 🔴';
+      document.getElementById('yolkaRankLabel').textContent = rank;
+      document.getElementById('yolkaBallQuota').textContent = `Шариков: ${decor.balls.length} / ${maxBalls}`;
+
+      // Button states (cap at Day 40)
+      const gBtn = document.getElementById('toggleGarlandBtn');
+      const tBtn = document.getElementById('toggleTinselBtn');
+      const fBtn = document.getElementById('toggleTreeGiftsBtn');
+      const sBtn = document.getElementById('toggleStarTopBtn');
+      tBtn.disabled = streak < 15;
+      gBtn.disabled = streak < 20;
+      fBtn.disabled = streak < 30;
+      sBtn.disabled = streak < 40;
+
+      tBtn.classList.toggle('opacity-50', streak < 15);
+      gBtn.classList.toggle('opacity-50', streak < 20);
+      fBtn.classList.toggle('opacity-50', streak < 30);
+      sBtn.classList.toggle('opacity-50', streak < 40);
+
+      tBtn.textContent = streak >= 15 ? (decor.tinsel ? '🎀 Мишура: ВКЛ' : '🎀 Добавить мишуру') : '🔒 Мишура (15 дн.)';
+      gBtn.textContent = streak >= 20 ? (decor.garland ? '💡 Гирлянда: ВКЛ' : '💡 Включить гирлянду') : '🔒 Гирлянда (20 дн.)';
+      fBtn.textContent = streak >= 30 ? (decor.gifts ? '🎁 Подарки: ВКЛ' : '🎁 Подарки на ёлку') : '🔒 Подарки (30 дн.)';
+      sBtn.textContent = streak >= 40 ? (decor.star ? '🌟 Звезда + Аура: ВКЛ' : '🌟 Финал: Звезда (40 дн.)') : '🔒 Финал (40 дн.)';
+
+      // Populate profile gifts picker
+      const me = getCurrentUser();
+      const myGifts = (me.gifts || []).filter(g => !g.converted);
+      const pickerEl = document.getElementById('yolkaProfileGiftsPicker');
+      if (!myGifts.length) {
+        pickerEl.innerHTML = `<span class="text-[11px] text-slate-400">У вас пока нет купленных подарков в профиле</span>`;
+      } else {
+        pickerEl.innerHTML = myGifts.map(rg => {
+          const g = findGiftById(rg.giftId);
+          const placed = decor.treeGifts.some(tg => tg.uid === rg.uid);
+          return `<button type="button" data-hang-gift-uid="${rg.uid}" data-hang-gift-icon="${escapeHtml(g.icon)}" class="hang-profile-gift-btn px-2 py-1 rounded-lg border text-xs flex items-center gap-1 cursor-pointer transition ${placed ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400' : 'bg-white dark:bg-tg-sidebar border-slate-200 dark:border-tg-border hover:border-emerald-400'}"><span>${g.icon}</span><span class="text-[11px] truncate max-w-[90px]">${escapeHtml(g.name)}</span></button>`;
+        }).join('');
+      }
+
+      // Build Interactive Draggable SVG Tree
+      const defaultCoords = [
+        [100, 68], [86, 95], [115, 98], [76, 128], [102, 122], [126, 130],
+        [66, 162], [92, 155]
+      ];
+      const ballsSvg = decor.balls.map((b, idx) => {
+        if (typeof b.x !== 'number' || typeof b.y !== 'number') {
+          const [dx, dy] = defaultCoords[idx % defaultCoords.length];
+          b.x = dx; b.y = dy;
+        }
+        return `<circle data-drag-type="ball" data-drag-idx="${idx}" cx="${b.x}" cy="${b.y}" r="7" fill="${b.color}" stroke="#ffffff" stroke-width="1.3" class="yolka-draggable cursor-grab active:cursor-grabbing"/>`;
+      }).join('');
+
+      const placedGiftsSvg = decor.treeGifts.map((tg, idx) => {
+        if (typeof tg.x !== 'number' || typeof tg.y !== 'number') {
+          tg.x = 75 + (idx * 24) % 60;
+          tg.y = 145 + (idx * 17) % 45;
+        }
+        return `<text data-drag-type="gift" data-drag-idx="${idx}" x="${tg.x}" y="${tg.y}" font-size="18" text-anchor="middle" dominant-baseline="central" class="yolka-draggable cursor-grab active:cursor-grabbing select-none">${escapeHtml(tg.icon)}</text>`;
+      }).join('');
+
+      const garlandSvg = decor.garland ? `
+        <path d="M78 88 Q100 100 122 88" fill="none" stroke="#fde047" stroke-width="2.5" stroke-dasharray="4 4"/>
+        <path d="M64 128 Q100 144 136 128" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 4"/>
+        <path d="M52 172 Q100 190 148 172" fill="none" stroke="#f472b6" stroke-width="2.5" stroke-dasharray="4 4"/>
+      ` : '';
+
+      const tinselSvg = decor.tinsel ? `
+        <path d="M82 78 Q100 90 118 78" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+        <path d="M68 118 Q100 135 132 118" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+        <path d="M56 160 Q100 178 144 160" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+      ` : '';
+
+      const giftsSvg = decor.gifts ? `
+        <text x="58" y="232" font-size="22">🎁</text>
+        <text x="122" y="232" font-size="22">🧸</text>
+        <text x="142" y="234" font-size="18">🎁</text>
+      ` : '';
+
+      const starSvg = decor.star ? `
+        <text x="100" y="34" font-size="24" text-anchor="middle" class="yolka-streak-glow">🌟</text>
+      ` : `<circle cx="100" cy="30" r="4" fill="#fde047" opacity="0.6"/>`;
+
+      document.getElementById('yolkaSvgContainer').innerHTML = `
+        <svg id="yolkaTreeSvg" viewBox="0 0 200 245" class="w-full h-full drop-shadow-xl touch-none">
+          ${streak >= 40 && decor.star ? '<circle cx="100" cy="125" r="95" fill="rgba(250,204,21,0.14)"/>' : ''}
+          <rect x="88" y="195" width="24" height="36" rx="4" fill="#78350f"/>
+          <polygon points="100,32 58,95 142,95" fill="#15803d"/>
+          <polygon points="100,66 46,142 154,142" fill="#16a34a"/>
+          <polygon points="100,104 34,202 166,202" fill="#22c55e"/>
+          ${tinselSvg}
+          ${garlandSvg}
+          ${ballsSvg}
+          ${placedGiftsSvg}
+          ${starSvg}
+          ${giftsSvg}
+        </svg>
+      `;
+
+      document.getElementById('yolkaModal').classList.remove('hidden');
+    }
+
+    function openWalletModal() {
+      const me = getCurrentUser();
+
+      document.getElementById('walletOwnerName').textContent = me.name;
+      document.getElementById('walletBalanceNum').textContent = me.stars.toLocaleString('ru-RU');
+
+      const others = state.users.filter(u => u.id !== state.currentUserId);
+      document.getElementById('starRecipientSelect').innerHTML = others.map(u =>
+        `<option value="${u.id}">${escapeHtml(u.name)}</option>`
+      ).join('');
+
+      document.getElementById('starHistoryList').innerHTML = state.starHistory.slice(0, 10).map(h => `
+        <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50 dark:bg-tg-bg">
+          <span class="truncate pr-2">${escapeHtml(h.text)}</span>
+          <span class="font-semibold shrink-0 ${h.delta.startsWith('+') ? 'text-emerald-500' : 'text-amber-500'}">${escapeHtml(h.delta)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('walletModal').classList.remove('hidden');
+    }
+
+    function topUpStars(amount) {
+      const me = getCurrentUser();
+      me.stars += amount;
+      state.starHistory.unshift({ id: 'h_' + Date.now(), text: `Пополнение (${me.name})`, delta: `+${amount} ⭐`, time: nowTime() });
+      saveState();
+      renderHeader();
+      openWalletModal();
+      showToast(`Баланс пополнен на ${amount} ⭐`, '⭐');
+    }
+
+    function sendStarsToFriend() {
+      const recipientId = document.getElementById('starRecipientSelect').value;
+      const amount = parseInt(document.getElementById('starSendAmount').value, 10);
+      const note = document.getElementById('starSendNote').value.trim();
+      const me = getCurrentUser();
+      const recipient = getUser(recipientId);
+
+      if (!amount || amount <= 0) {
+        showToast('Укажите корректное количество звёзд', '⚠️');
+        return;
+      }
+      if (me.stars < amount) {
+        showToast('Недостаточно звёзд на балансе!', '⚠️');
+        return;
+      }
+
+      me.stars -= amount;
+      recipient.stars += amount;
+      state.starHistory.unshift({ id: 'h_' + Date.now(), text: `Перевод для ${recipient.name}`, delta: `-${amount} ⭐`, time: nowTime() });
+
+      // Find or create DM chat with recipient
+      let dm = state.chats.find(c => c.type === 'dm' && c.peerId === recipientId);
+      if (!dm) {
+        dm = { id: 'dm_' + recipientId, type: 'dm', peerId: recipientId, pinned: null, messages: [] };
+        state.chats.push(dm);
+      }
+      dm.messages.push({
+        id: 'm_' + Date.now(),
+        senderId: state.currentUserId,
+        type: 'stars',
+        amount,
+        note,
+        time: nowTime(),
+        reactions: {}
+      });
+
+      state.activeChatId = dm.id;
+      document.getElementById('starSendNote').value = '';
+      document.getElementById('walletModal').classList.add('hidden');
+      saveState();
+      renderHeader();
+      renderChatList();
+      renderActiveChat();
+      fireConfetti();
+      showToast(`Отправлено ${amount} ⭐ для ${recipient.name}`, '⭐');
+    }
+
+    // =========================================================
+    // 7. GIFT SHOP & PROFILE SHOWCASE
+    // =========================================================
+    function getGiftStock(giftId) {
+      if (!state.giftStock) state.giftStock = {};
+      if (typeof state.giftStock[giftId] === 'number') return state.giftStock[giftId];
+      const g = GIFT_CATALOG.find(item => item.id === giftId);
+      return g ? g.stock : 100;
+    }
+
+    function renderGiftCatalogGrid() {
+      const grid = document.getElementById('giftCatalogGrid');
+      document.querySelectorAll('.gift-cat-btn').forEach(btn => {
+        const isActive = btn.dataset.giftCat === activeGiftCategory;
+        btn.className = `gift-cat-btn px-3 py-1 rounded-full cursor-pointer transition ${isActive ? 'bg-pink-500 text-white font-medium' : 'bg-slate-100 dark:bg-tg-bg text-slate-600 dark:text-slate-300 hover:bg-pink-500/15'}`;
+      });
+
+      if (activeGiftCategory === 'resale') {
+        const listings = [];
+        state.users.forEach(u => {
+          (u.gifts || []).forEach(rg => {
+            if (!rg.converted && rg.resalePrice && rg.resalePrice > 0) {
+              listings.push({ seller: u, rg });
+            }
+          });
+        });
+        if (!listings.length) {
+          grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">Пока никто не перевыставил подарки. Откройте свой профиль и нажмите «Перевыставить» на любом подарке!</div>`;
+          return;
+        }
+        grid.innerHTML = listings.map(({ seller, rg }) => {
+          const g = findGiftById(rg.giftId);
+          return `
+            <div class="gift-card-shine rounded-2xl bg-gradient-to-br ${g.bg} border border-amber-500/40 p-3.5 flex flex-col items-center text-center">
+              <div class="mb-2 ${g.anim || 'gift-float'}">${renderGiftIcon(g, 'text-4xl')}</div>
+              <div class="font-semibold text-xs">${escapeHtml(g.name)}</div>
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Продаёт: ${escapeHtml(seller.name)}</div>
+              <button data-buy-resale-seller="${seller.id}" data-buy-resale-uid="${rg.uid}" class="buy-resale-btn mt-3 w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition cursor-pointer shadow-sm">
+                Купить за ⭐ ${rg.resalePrice}
+              </button>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      const items = activeGiftCategory === 'all'
+        ? GIFT_CATALOG
+        : GIFT_CATALOG.filter(g => g.cat === activeGiftCategory);
+
+      grid.innerHTML = items.map(g => {
+        const left = getGiftStock(g.id);
+        return `
+          <div class="gift-card-shine group rounded-2xl bg-gradient-to-br ${g.bg} border border-slate-200 dark:border-tg-border p-3.5 flex flex-col items-center text-center hover:scale-[1.03] transition-transform duration-200">
+            <div class="mb-2 ${g.anim || 'gift-float'} group-hover:scale-110 transition-transform">${renderGiftIcon(g, 'text-4xl')}</div>
+            <div class="font-semibold text-xs">${escapeHtml(g.name)}</div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(g.rarity)} • ${left} шт.</div>
+            <button data-buy-gift="${g.id}" ${left <= 0 ? 'disabled' : ''} class="buy-gift-btn mt-3 w-full py-1.5 rounded-xl ${left <= 0 ? 'bg-slate-400 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600 cursor-pointer'} text-white text-xs font-semibold transition shadow-sm">
+              ${left <= 0 ? 'Раскуплено' : `⭐ ${g.price}`}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openShopModal(preselectPeerId = null) {
+      const select = document.getElementById('giftRecipientSelect');
+      select.innerHTML = state.users.map(u => {
+        const isMe = u.id === state.currentUserId;
+        const label = isMe ? `${u.name} (Себе)` : u.name;
+        return `<option value="${u.id}" ${(preselectPeerId && u.id === preselectPeerId) ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+
+      renderGiftCatalogGrid();
+
+      document.getElementById('shopModal').classList.remove('hidden');
+    }
+
+    function buyAndSendGift(giftId) {
+      const gift = GIFT_CATALOG.find(g => g.id === giftId);
+      const me = getCurrentUser();
+      const recipientId = document.getElementById('giftRecipientSelect').value;
+      const recipient = getUser(recipientId);
+      const note = document.getElementById('giftMessageInput').value.trim();
+      const anon = document.getElementById('giftAnonCheckbox').checked;
+
+      if (!gift) return;
+      const left = getGiftStock(giftId);
+      if (left <= 0) {
+        showToast('Этот эксклюзивный подарок закончился!', '⚠️');
+        return;
+      }
+      if (me.stars < gift.price) {
+        showToast(`Нужно ${gift.price} ⭐ (у вас ${me.stars} ⭐)`, '⚠️');
+        return;
+      }
+
+      me.stars -= gift.price;
+      state.giftStock[giftId] = left - 1;
+      state.starHistory.unshift({ id: 'h_' + Date.now(), text: `Подарок «${gift.name}» для ${recipient.name}`, delta: `-${gift.price} ⭐`, time: nowTime() });
+
+      recipient.gifts = recipient.gifts || [];
+      recipient.gifts.unshift({
+        uid: 'rg_' + Date.now(),
+        giftId: gift.id,
+        fromId: me.id,
+        fromName: me.name,
+        anon,
+        note,
+        date: 'Сегодня',
+        pinned: true,
+        converted: false
+      });
+
+      // If buying for a friend (or in group chat), drop gift card into chat
+      if (recipientId !== me.id) {
+        let targetChat = getChat(state.activeChatId);
+        if (targetChat.type === 'dm' && targetChat.peerId !== recipientId) {
+          targetChat = state.chats.find(c => c.type === 'dm' && c.peerId === recipientId);
+          if (!targetChat) {
+            targetChat = { id: 'dm_' + recipientId, type: 'dm', peerId: recipientId, pinned: null, messages: [] };
+            state.chats.push(targetChat);
+          }
+          state.activeChatId = targetChat.id;
+        }
+        targetChat.messages.push({
+          id: 'm_' + Date.now(),
+          senderId: me.id,
+          type: 'gift',
+          giftId: gift.id,
+          recipientId,
+          note,
+          anon,
+          time: nowTime(),
+          reactions: {}
+        });
+      }
+
+      document.getElementById('giftMessageInput').value = '';
+      document.getElementById('shopModal').classList.add('hidden');
+      saveState();
+      renderHeader();
+      renderChatList();
+      renderActiveChat();
+      fireConfetti();
+      showToast(recipientId === me.id ? `Подарок «${gift.name}» куплен в ваш профиль!` : `Подарок «${gift.name}» отправлен!`, gift.icon);
+    }
+
+    function openGroupInfoModal(chat) {
+      document.getElementById('profileModalHeader').textContent = 'Информация о группе';
+      const members = chat.id === 'c_party' ? state.users.slice(0, 6) : state.users;
+      const onlineCount = members.filter(u => u.online).length;
+      const desc = chat.description || 'Закрытая группа для друзей.';
+
+      const membersHtml = members.map(u => `
+        <button type="button" data-open-member="${u.id}" class="open-member-btn w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-tg-bg transition text-left cursor-pointer">
+          <div class="relative shrink-0">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br ${u.color} flex items-center justify-center text-white font-semibold text-sm">
+              ${escapeHtml(u.name.slice(0, 1).toUpperCase())}
+            </div>
+            ${u.online ? '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-tg-sidebar absolute bottom-0 right-0"></span>' : ''}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold truncate">${escapeHtml(u.name)}</div>
+            <div class="text-[11px] ${u.online ? 'text-sky-500' : 'text-slate-400'}">${u.online ? 'в сети' : 'был(а) недавно'} • ${escapeHtml(u.handle)}</div>
+          </div>
+          <span class="text-xs text-slate-400">🎁 ${(u.gifts || []).filter(g => !g.converted).length}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('profileModalBody').innerHTML = `
+        <div class="profile-animate-in space-y-4">
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-full bg-gradient-to-br ${chat.color} flex items-center justify-center text-white text-2xl font-bold shrink-0 shadow-md">
+              ${escapeHtml(chat.title.slice(0, 1).toUpperCase())}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-lg truncate">${escapeHtml(chat.title)}</div>
+              <div class="text-xs text-sky-500">${members.length} из ${MAX_MEMBERS} участников • ${onlineCount} в сети</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 dark:bg-tg-bg rounded-xl p-3.5 border border-slate-200 dark:border-tg-border space-y-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Описание группы</div>
+            <div class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">${escapeHtml(desc)}</div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Участники (${members.length})</span>
+              ${state.users.length < MAX_MEMBERS ? `<button type="button" id="groupInfoAddMemberBtn" class="text-xs text-sky-500 font-semibold hover:underline cursor-pointer">+ Добавить друга</button>` : ''}
+            </div>
+            <div class="space-y-1 max-h-60 overflow-y-auto">${membersHtml}</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('profileModal').classList.remove('hidden');
+
+      const addBtn = document.getElementById('groupInfoAddMemberBtn');
+      if (addBtn) {
+        addBtn.addEventListener('click', () => {
+          document.getElementById('profileModal').classList.add('hidden');
+          document.getElementById('currentMemberCountLabel').textContent = state.users.length;
+          document.getElementById('addFriendModal').classList.remove('hidden');
+        });
+      }
+    }
+
+    function openProfileModal(userId) {
+      const user = getUser(userId);
+      const isMe = user.id === state.currentUserId;
+      document.getElementById('profileModalHeader').textContent = isMe ? 'Мой профиль и витрина' : 'Профиль друга';
+
+      const gifts = (user.gifts || []).filter(g => !g.converted);
+      const giftsHtml = gifts.length ? gifts.map(rg => {
+        const g = findGiftById(rg.giftId);
+        const baseP = rg.customPrice || g.price;
+        const refund = Math.max(1, Math.floor(baseP * 0.85));
+        const isListed = rg.resalePrice && rg.resalePrice > 0;
+        return `
+          <div class="gift-card-shine rounded-xl bg-gradient-to-br ${g.bg} border ${isListed ? 'border-emerald-400' : 'border-slate-200 dark:border-tg-border'} p-3 flex flex-col items-center text-center">
+            <button type="button" data-scene="${g.specialScene || ''}" class="gift-scene-btn mb-1 ${g.anim || 'gift-float'} cursor-pointer">${renderGiftIcon(g, 'text-3xl')}</button>
+            <div class="font-semibold text-xs">${escapeHtml(g.name)}</div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">От: ${rg.anon ? 'Аноним 🎭' : escapeHtml(rg.fromName)}</div>
+            ${rg.note ? `<div class="text-[10px] italic mt-1 line-clamp-2">«${escapeHtml(rg.note)}»</div>` : ''}
+            ${isListed ? `<div class="mt-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-500 text-[10px] font-semibold">На продаже: ⭐ ${rg.resalePrice}</div>` : ''}
+            ${isMe ? `
+              <div class="mt-2 flex flex-col gap-1 w-full">
+                <button data-relist-gift="${rg.uid}" data-default-price="${rg.customPrice || g.price}" class="relist-gift-btn px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-600 dark:text-sky-300 text-[10px] font-semibold cursor-pointer">
+                  ${isListed ? 'Снять с продажи' : 'Перевыставить ♻️'}
+                </button>
+                <button data-convert-gift="${rg.uid}" class="convert-gift-btn px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-600 dark:text-amber-300 text-[10px] font-semibold cursor-pointer">
+                  Обменять на +${refund} ⭐
+                </button>
+              </div>
+            ` : (isListed ? `
+              <button data-buy-resale-seller="${user.id}" data-buy-resale-uid="${rg.uid}" class="buy-resale-btn mt-2 w-full px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-semibold cursor-pointer">
+                Купить за ⭐ ${rg.resalePrice}
+              </button>
+            ` : '')}
+          </div>
+        `;
+      }).join('') : `<div class="col-span-full text-center py-6 text-xs text-slate-400">Пока нет подарков на витрине</div>`;
+
+      document.getElementById('profileModalBody').innerHTML = `
+        <div class="profile-animate-in space-y-4">
+        <div class="relative overflow-hidden rounded-2xl p-4 bg-gradient-to-br from-slate-100 to-slate-200 dark:from-tg-bg dark:to-slate-900 border border-slate-200 dark:border-tg-border">
+          ${(user.profileBgGifts && user.profileBgGifts.length) ? `
+            <div class="absolute inset-0 pointer-events-none opacity-25 flex flex-wrap items-center justify-around gap-3 p-2">
+              ${user.profileBgGifts.map(uid => {
+                const found = (user.gifts || []).find(x => x.uid === uid && !x.converted);
+                const g = found ? findGiftById(found.giftId) : null;
+                return g ? `<span class="text-3xl gift-float">${g.icon}</span>` : '';
+              }).join('')}
+            </div>
+          ` : ''}
+        <div class="relative z-10 flex items-center gap-4">
+          <div class="rounded-full shrink-0 ${getProfileRingClass(user.profileRing)}">
+            <div class="w-16 h-16 rounded-full bg-gradient-to-br ${user.color} flex items-center justify-center text-white text-2xl font-bold">
+              ${escapeHtml(user.name.slice(0, 1).toUpperCase())}
+            </div>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-base truncate">${escapeHtml(user.name)}</div>
+            <div class="text-xs text-sky-500">${escapeHtml(user.handle)} • ${user.online ? 'в сети' : 'офлайн'}</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtml(user.bio)}</div>
+          </div>
+        </div>
+        </div>
+        <div class="flex items-center justify-between bg-slate-50 dark:bg-tg-bg rounded-xl px-4 py-2.5 text-xs">
+          <span>Баланс звёзд: <strong>⭐ ${user.stars}</strong></span>
+          <span>Подарков: <strong>🎁 ${gifts.length}</strong></span>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Витрина подарков</span>
+            ${!isMe ? `<button id="profileSendGiftQuickBtn" data-peer="${user.id}" class="text-xs text-pink-500 font-semibold hover:underline cursor-pointer">+ Подарить</button>` : ''}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">${giftsHtml}</div>
+        </div>
+        </div>
+      `;
+
+      document.getElementById('profileModal').classList.remove('hidden');
+
+      const quickGift = document.getElementById('profileSendGiftQuickBtn');
+      if (quickGift) {
+        quickGift.addEventListener('click', () => {
+          document.getElementById('profileModal').classList.add('hidden');
+          openShopModal(user.id);
+        });
+      }
+    }
+
+    function toggleRelistGift(giftUid, defaultPrice) {
+      const me = getCurrentUser();
+      const rg = (me.gifts || []).find(g => g.uid === giftUid);
+      if (!rg || rg.converted) return;
+      if (rg.resalePrice && rg.resalePrice > 0) {
+        rg.resalePrice = null;
+        showToast('Подарок снят с перепродажи', '♻️');
+      } else {
+        rg.resalePrice = Math.max(10, Math.round(defaultPrice * 1.2));
+        showToast(`Подарок перевыставлен за ⭐ ${rg.resalePrice}`, '♻️');
+      }
+      saveState();
+      openProfileModal(me.id);
+    }
+
+    function buyResaleGift(sellerId, giftUid) {
+      const me = getCurrentUser();
+      const seller = getUser(sellerId);
+      if (seller.id === me.id) {
+        showToast('Нельзя купить свой же подарок', '⚠️');
+        return;
+      }
+      const idx = (seller.gifts || []).findIndex(g => g.uid === giftUid);
+      if (idx < 0) return;
+      const rg = seller.gifts[idx];
+      const price = rg.resalePrice || 0;
+      if (!price) return;
+      if (me.stars < price) {
+        showToast(`Нужно ⭐ ${price} (у вас ⭐ ${me.stars})`, '⚠️');
+        return;
+      }
+      me.stars -= price;
+      seller.stars += price;
+      seller.gifts.splice(idx, 1);
+      rg.resalePrice = null;
+      rg.fromName = seller.name;
+      rg.date = 'Куплено с рук';
+      me.gifts = me.gifts || [];
+      me.gifts.unshift(rg);
+      state.starHistory.unshift({ id: 'h_' + Date.now(), text: `Покупка подарка у ${seller.name}`, delta: `-${price} ⭐`, time: nowTime() });
+      saveState();
+      renderHeader();
+      renderGiftCatalogGrid();
+      fireConfetti();
+      showToast(`Подарок куплен у ${seller.name}!`, '🎉');
+    }
+
+    function convertGiftToStars(giftUid) {
+      const me = getCurrentUser();
+      const rg = (me.gifts || []).find(g => g.uid === giftUid);
+      if (!rg || rg.converted) return;
+      const g = findGiftById(rg.giftId);
+      const baseP = rg.customPrice || g.price;
+        const refund = Math.max(1, Math.floor(baseP * 0.85));
+      rg.converted = true;
+      me.stars += refund;
+      state.starHistory.unshift({ id: 'h_' + Date.now(), text: `Обмен подарка «${g.name}»`, delta: `+${refund} ⭐`, time: nowTime() });
+      saveState();
+      renderHeader();
+      openProfileModal(me.id);
+      showToast(`Подарок обменян на +${refund} ⭐`, '⭐');
+    }
+
+    // =========================================================
+    // 8. ADD FRIEND (UP TO 30)
+    // =========================================================
+    function addNewFriend() {
+      if (state.users.length >= MAX_MEMBERS) {
+        showToast('Достигнут лимит: максимум 30 человек в круге', '⚠️');
+        return;
+      }
+      const nameInput = document.getElementById('newFriendName');
+      const bioInput = document.getElementById('newFriendBio');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('Введите имя друга', '⚠️');
+        return;
+      }
+      const id = 'u_' + Date.now();
+      const color = AVATAR_GRADIENTS[state.users.length % AVATAR_GRADIENTS.length];
+      state.users.push({
+        id,
+        name,
+        handle: '@' + name.toLowerCase().replace(/[^a-zа-яё0-9]/gi, '').slice(0, 12) || '@friend',
+        bio: bioInput.value.trim() || 'Участник нашего круга',
+        online: true,
+        stars: 0,
+        color,
+        gifts: []
+      });
+
+      const dmId = 'dm_' + id;
+      state.chats.push({
+        id: dmId,
+        type: 'dm',
+        peerId: id,
+        pinned: null,
+        messages: [
+          { id: 'm_' + Date.now(), senderId: id, type: 'text', text: `Привет! Я теперь тоже в вашем круге 👋`, time: nowTime(), reactions: {} }
+        ]
+      });
+
+      nameInput.value = '';
+      bioInput.value = '';
+      state.activeChatId = dmId;
+      document.getElementById('addFriendModal').classList.add('hidden');
+      saveState();
+      renderHeader();
+      renderChatList();
+      renderActiveChat();
+      showToast(`${name} добавлен(а) в круг!`, '🎉');
+    }
+
+    // =========================================================
+    // 9. EVENT LISTENERS
+    // =========================================================
+    function bindEvents() {
+      // Theme
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+
+
+      // 3-Lines Drawer Menu
+      const sidebar = document.getElementById('sidebar');
+      const drawer = document.getElementById('drawerMenu');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+      const closeDrawer = () => {
+        drawer.classList.add('-translate-x-full');
+        drawerBackdrop.classList.add('hidden');
+      };
+      document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+        drawer.classList.remove('-translate-x-full');
+        drawerBackdrop.classList.remove('hidden');
+      });
+      drawerBackdrop.addEventListener('click', closeDrawer);
+      ['openMyProfileBtn', 'openWalletBtn', 'openShopBtn'].forEach(id => {
+        document.getElementById(id).addEventListener('click', closeDrawer);
+      });
+
+      // Settings Modal
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        closeDrawer();
+        const me = getCurrentUser();
+        document.getElementById('settingsNameInput').value = me.name;
+        document.getElementById('settingsBioInput').value = me.bio;
+        renderSettingsBgGiftsPicker();
+        document.getElementById('settingsModal').classList.remove('hidden');
+      });
+      document.querySelectorAll('.bubble-color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bubbleColor = btn.dataset.bubbleColor;
+          saveState();
+          renderActiveChat();
+          showToast('Цвет сообщений обновлён', '🎨');
+        });
+      });
+      document.querySelectorAll('.ring-color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const me = getCurrentUser();
+          me.profileRing = btn.dataset.ringColor;
+          saveState();
+          showToast('Обводка профиля обновлена!', '✨');
+        });
+      });
+      document.getElementById('settingsBgGiftsPicker').addEventListener('click', e => {
+        const btn = e.target.closest('.bg-gift-pick');
+        if (!btn) return;
+        const me = getCurrentUser();
+        me.profileBgGifts = me.profileBgGifts || [];
+        const uid = btn.dataset.bgGiftUid;
+        const idx = me.profileBgGifts.indexOf(uid);
+        if (idx >= 0) me.profileBgGifts.splice(idx, 1);
+        else me.profileBgGifts.push(uid);
+        saveState();
+        renderSettingsBgGiftsPicker();
+        showToast('Фон профиля обновлён!', '🎁');
+      });
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        const me = getCurrentUser();
+        const newName = document.getElementById('settingsNameInput').value.trim();
+        const newBio = document.getElementById('settingsBioInput').value.trim();
+        if (newName) me.name = newName;
+        if (newBio) me.bio = newBio;
+        saveState();
+        renderHeader();
+        renderChatList();
+        renderActiveChat();
+        document.getElementById('settingsModal').classList.add('hidden');
+        showToast('Оформление сохранено!', '✨');
+      });
+      document.getElementById('clearPhoneDataBtn').addEventListener('click', () => {
+        // Clear only cached temporary media (photos / voice / circles), keeping all chats, stars, and gifts intact
+        state.chats.forEach(c => {
+          c.messages.forEach(m => {
+            if (m.videoUrl) {
+              try { URL.revokeObjectURL(m.videoUrl); } catch (e) {}
+              delete m.videoUrl;
+            }
+          });
+        });
+        saveState();
+        renderActiveChat();
+        document.getElementById('settingsModal').classList.add('hidden');
+        showToast('Кэш фото и голосовых очищен — переписки, звёзды и подарки сохранены!', '🧹');
+      });
+      document.getElementById('backToChatsBtn').addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+      });
+
+      // Search & Filter
+      document.getElementById('chatSearchInput').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        renderChatList();
+      });
+      document.querySelectorAll('.chat-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          renderChatList();
+        });
+      });
+
+      // Chat list click (event delegation)
+      document.getElementById('chatList').addEventListener('click', e => {
+        const item = e.target.closest('.chat-item');
+        if (!item) return;
+        state.activeChatId = item.dataset.chatId;
+        saveState();
+        renderChatList();
+        renderActiveChat();
+        if (window.innerWidth < 768) {
+          sidebar.classList.add('-translate-x-full');
+        }
+      });
+
+      // Send text
+      document.getElementById('sendMessageBtn').addEventListener('click', sendTextMessage);
+      const msgInput = document.getElementById('messageInput');
+      msgInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendTextMessage();
+        }
+      });
+      msgInput.addEventListener('input', () => {
+        msgInput.style.height = 'auto';
+        msgInput.style.height = Math.min(msgInput.scrollHeight, 112) + 'px';
+      });
+
+      // Emoji popover
+      const emojiPopover = document.getElementById('emojiPopover');
+      document.getElementById('quickEmojiBtn').addEventListener('click', () => {
+        emojiPopover.classList.toggle('hidden');
+      });
+      emojiPopover.addEventListener('click', e => {
+        const btn = e.target.closest('.emoji-pick');
+        if (!btn) return;
+        msgInput.value += btn.textContent;
+        emojiPopover.classList.add('hidden');
+        msgInput.focus();
+      });
+
+      // Messages delegation (replies, reactions, circles, gift profile)
+      document.getElementById('messagesContainer').addEventListener('click', e => {
+        const reactBtn = e.target.closest('.reaction-pill');
+        if (reactBtn) {
+          toggleReaction(reactBtn.dataset.msgId, reactBtn.dataset.emoji);
+          return;
+        }
+        const quickReact = e.target.closest('.quick-react-btn');
+        if (quickReact) {
+          toggleReaction(quickReact.dataset.quickReact, '❤️');
+          return;
+        }
+        const replyBtn = e.target.closest('.reply-msg-btn');
+        if (replyBtn) {
+          const chat = getChat(state.activeChatId);
+          const msg = chat.messages.find(m => m.id === replyBtn.dataset.replyId);
+          if (msg) {
+            const author = getUser(msg.senderId).name;
+            const snippet = msg.type === 'circle' ? '🎥 Видеокружок' : (msg.text || 'Сообщение');
+            replyDraft = { author, text: snippet };
+            document.getElementById('replyAuthor').textContent = author;
+            document.getElementById('replySnippet').textContent = snippet;
+            document.getElementById('replyBar').classList.remove('hidden');
+            msgInput.focus();
+          }
+          return;
+        }
+        const circlePlay = e.target.closest('.circle-bubble-play');
+        if (circlePlay) {
+          const cid = circlePlay.dataset.circleId;
+          const vid = document.getElementById(`cvideo_${cid}`);
+          if (vid) {
+            if (vid.paused) vid.play().catch(() => {});
+            else vid.pause();
+          } else {
+            showToast('Воспроизведение демо-кружка', '🎥');
+          }
+          return;
+        }
+        const viewProf = e.target.closest('.view-profile-btn');
+        if (viewProf) {
+          openProfileModal(viewProf.dataset.viewProfile);
+        }
+      });
+
+      document.getElementById('cancelReplyBtn').addEventListener('click', () => {
+        replyDraft = null;
+        document.getElementById('replyBar').classList.add('hidden');
+      });
+
+      document.getElementById('closePinnedBtn').addEventListener('click', () => {
+        document.getElementById('pinnedBanner').classList.add('hidden');
+      });
+
+      // Circle Recorder
+      document.getElementById('recordCircleBtn').addEventListener('click', openCircleRecorder);
+      document.getElementById('cancelCircleBtn').addEventListener('click', stopCircleTracks);
+      document.getElementById('sendCircleBtn').addEventListener('click', finishAndSendCircle);
+
+      // Wallet
+      document.getElementById('openWalletBtn').addEventListener('click', openWalletModal);
+      document.getElementById('chatSendStarBtn').addEventListener('click', openWalletModal);
+      document.querySelectorAll('.topup-btn').forEach(btn => {
+        btn.addEventListener('click', () => topUpStars(parseInt(btn.dataset.topup, 10)));
+      });
+      document.getElementById('confirmSendStarsBtn').addEventListener('click', sendStarsToFriend);
+
+      // Gift Shop
+      document.getElementById('openShopBtn').addEventListener('click', () => openShopModal());
+      document.getElementById('chatSendGiftBtn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        openShopModal(chat.type === 'dm' ? chat.peerId : null);
+      });
+      document.getElementById('giftCategoryTabs').addEventListener('click', e => {
+        const btn = e.target.closest('.gift-cat-btn');
+        if (!btn) return;
+        activeGiftCategory = btn.dataset.giftCat;
+        renderGiftCatalogGrid();
+      });
+      document.getElementById('giftCatalogGrid').addEventListener('click', e => {
+        const btn = e.target.closest('.buy-gift-btn');
+        if (btn) buyAndSendGift(btn.dataset.buyGift);
+      });
+      document.getElementById('messagesContainer').addEventListener('click', e => {
+        const animTrigger = e.target.closest('.gift-anim-trigger');
+        if (animTrigger) {
+          animTrigger.classList.remove('gift-pop');
+          void animTrigger.offsetWidth;
+          animTrigger.classList.add('gift-pop');
+          fireConfetti();
+        }
+      });
+
+      // Profile & Showcase
+      document.getElementById('openMyProfileBtn').addEventListener('click', () => openProfileModal(state.currentUserId));
+      const openChatProfile = () => {
+        const chat = getChat(state.activeChatId);
+        if (chat.type === 'dm') openProfileModal(chat.peerId);
+        else openGroupInfoModal(chat);
+      };
+      document.getElementById('chatProfileBtn').addEventListener('click', openChatProfile);
+      document.getElementById('chatHeaderInfoTrigger').addEventListener('click', openChatProfile);
+
+      document.getElementById('profileModalBody').addEventListener('click', e => {
+        const btn = e.target.closest('.convert-gift-btn');
+        if (btn) { convertGiftToStars(btn.dataset.convertGift); return; }
+        const relistBtn = e.target.closest('.relist-gift-btn');
+        if (relistBtn) { toggleRelistGift(relistBtn.dataset.relistGift, parseInt(relistBtn.dataset.defaultPrice, 10)); return; }
+        const buyResale = e.target.closest('.buy-resale-btn');
+        if (buyResale) {
+          buyResaleGift(buyResale.dataset.buyResaleSeller, buyResale.dataset.buyResaleUid);
+          document.getElementById('profileModal').classList.add('hidden');
+        }
+      });
+
+      document.getElementById('giftCatalogGrid').addEventListener('click', e => {
+        const buyResale = e.target.closest('.buy-resale-btn');
+        if (buyResale) buyResaleGift(buyResale.dataset.buyResaleSeller, buyResale.dataset.buyResaleUid);
+      });
+
+      document.getElementById('chatYolkaBtn').addEventListener('click', renderYolkaModal);
+
+      // Yolka decoration & testing controls
+      document.getElementById('yolkaTestPlus5Btn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        chat.yolkaStreak = Math.min(5000, (chat.yolkaStreak || 1) + 5);
+        saveState(); renderChatList(); renderActiveChat(); renderYolkaModal();
+      });
+      document.getElementById('yolkaTestPlus20Btn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        chat.yolkaStreak = Math.min(5000, (chat.yolkaStreak || 1) + 20);
+        saveState(); renderChatList(); renderActiveChat(); renderYolkaModal();
+      });
+      document.getElementById('yolkaTestPlus100Btn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        chat.yolkaStreak = Math.min(5000, (chat.yolkaStreak || 1) + 100);
+        saveState(); renderChatList(); renderActiveChat(); renderYolkaModal();
+      });
+
+      document.querySelectorAll('.add-ball-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const chat = getChat(state.activeChatId);
+          const streak = chat.yolkaStreak || 1;
+          const decor = getYolkaDecor(chat);
+          const maxB = getMaxBallsForStreak(streak);
+          if (decor.balls.length >= maxB) {
+            showToast(`Доступно шариков: ${maxB} (новый шарик каждые 5 дней, начиная с 5-го дня)`, '🎄');
+            return;
+          }
+          decor.balls.push({ color: btn.dataset.addBall });
+          saveState(); renderYolkaModal();
+        });
+      });
+
+      document.getElementById('yolkaProfileGiftsPicker').addEventListener('click', e => {
+        const btn = e.target.closest('.hang-profile-gift-btn');
+        if (!btn) return;
+        const chat = getChat(state.activeChatId);
+        const decor = getYolkaDecor(chat);
+        const uid = btn.dataset.hangGiftUid;
+        const icon = btn.dataset.hangGiftIcon;
+        const existingIdx = decor.treeGifts.findIndex(tg => tg.uid === uid);
+        if (existingIdx >= 0) {
+          decor.treeGifts.splice(existingIdx, 1);
+          showToast('Подарок снят с ёлки', '🎄');
+        } else {
+          decor.treeGifts.push({ uid, icon, x: 100, y: 140 });
+          showToast('Подарок добавлен на ёлку — перетащите его куда нужно!', '🎁');
+        }
+        saveState();
+        renderYolkaModal();
+      });
+
+      // Drag and drop for balls & gifts on the Yolka SVG
+      let draggingItem = null;
+      const svgContainer = document.getElementById('yolkaSvgContainer');
+      svgContainer.addEventListener('pointerdown', e => {
+        const target = e.target.closest('.yolka-draggable');
+        if (!target) return;
+        e.preventDefault();
+        draggingItem = {
+          el: target,
+          type: target.dataset.dragType,
+          idx: parseInt(target.dataset.dragIdx, 10)
+        };
+        if (target.setPointerCapture) {
+          try { target.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      svgContainer.addEventListener('pointermove', e => {
+        if (!draggingItem) return;
+        const svg = document.getElementById('yolkaTreeSvg');
+        if (!svg) return;
+        const rect = svg.getBoundingClientRect();
+        const x = Math.max(20, Math.min(180, ((e.clientX - rect.left) / rect.width) * 200));
+        const y = Math.max(35, Math.min(215, ((e.clientY - rect.top) / rect.height) * 245));
+        if (draggingItem.type === 'ball') {
+          draggingItem.el.setAttribute('cx', x.toFixed(1));
+          draggingItem.el.setAttribute('cy', y.toFixed(1));
+        } else {
+          draggingItem.el.setAttribute('x', x.toFixed(1));
+          draggingItem.el.setAttribute('y', y.toFixed(1));
+        }
+        draggingItem.x = Math.round(x);
+        draggingItem.y = Math.round(y);
+      });
+
+      const finishDrag = () => {
+        if (!draggingItem) return;
+        if (typeof draggingItem.x === 'number' && typeof draggingItem.y === 'number') {
+          const chat = getChat(state.activeChatId);
+          const decor = getYolkaDecor(chat);
+          if (draggingItem.type === 'ball' && decor.balls[draggingItem.idx]) {
+            decor.balls[draggingItem.idx].x = draggingItem.x;
+            decor.balls[draggingItem.idx].y = draggingItem.y;
+          } else if (draggingItem.type === 'gift' && decor.treeGifts[draggingItem.idx]) {
+            decor.treeGifts[draggingItem.idx].x = draggingItem.x;
+            decor.treeGifts[draggingItem.idx].y = draggingItem.y;
+          }
+          saveState();
+        }
+        draggingItem = null;
+      };
+      svgContainer.addEventListener('pointerup', finishDrag);
+      svgContainer.addEventListener('pointercancel', finishDrag);
+
+      document.getElementById('toggleGarlandBtn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        if ((chat.yolkaStreak || 1) < 20) return;
+        const d = getYolkaDecor(chat); d.garland = !d.garland;
+        saveState(); renderYolkaModal();
+      });
+      document.getElementById('toggleTinselBtn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        if ((chat.yolkaStreak || 1) < 15) return;
+        const d = getYolkaDecor(chat); d.tinsel = !d.tinsel;
+        saveState(); renderYolkaModal();
+      });
+      document.getElementById('toggleTreeGiftsBtn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        if ((chat.yolkaStreak || 1) < 30) return;
+        const d = getYolkaDecor(chat); d.gifts = !d.gifts;
+        saveState(); renderYolkaModal();
+      });
+      document.getElementById('toggleStarTopBtn').addEventListener('click', () => {
+        const chat = getChat(state.activeChatId);
+        if ((chat.yolkaStreak || 1) < 40) return;
+        const d = getYolkaDecor(chat); d.star = !d.star;
+        saveState(); renderYolkaModal();
+      });
+
+      // Add Friend
+      document.getElementById('addFriendBtn').addEventListener('click', () => {
+        document.getElementById('currentMemberCountLabel').textContent = state.users.length;
+        document.getElementById('addFriendModal').classList.remove('hidden');
+      });
+      document.getElementById('confirmAddFriendBtn').addEventListener('click', addNewFriend);
+
+      document.getElementById('openUpgraderBtn').addEventListener('click', () => { document.getElementById('shopModal').classList.add('hidden'); openUpgraderModal(); });
+      document.getElementById('runUpgradeBtn').addEventListener('click', executeGiftUpgrade);
+      document.getElementById('upgraderInventoryGrid').addEventListener('click', e => {
+        const btn = e.target.closest('.upgrader-pick');
+        if (!btn) return;
+        const uid = btn.dataset.pickUid;
+        const idx = upgraderSelectedUids.indexOf(uid);
+        if (idx >= 0) upgraderSelectedUids.splice(idx, 1);
+        else if (upgraderSelectedUids.length < 4) upgraderSelectedUids.push(uid);
+        else showToast('Максимум 4 подарка для апгрейда', '⚠️');
+        renderUpgraderUI();
+      });
+      document.getElementById('upgraderSlots').addEventListener('click', e => {
+        const btn = e.target.closest('.upgrader-unselect');
+        if (!btn) return;
+        upgraderSelectedUids = upgraderSelectedUids.filter(id => id !== btn.dataset.unselectUid);
+        renderUpgraderUI();
+      });
+      document.getElementById('replayGiftSceneBtn').addEventListener('click', () => {
+        if (currentSceneType) playGiftScene(currentSceneType);
+      });
+      document.getElementById('profileModalBody').addEventListener('click', e => {
+        const memberBtn = e.target.closest('.open-member-btn');
+        if (memberBtn) { openProfileModal(memberBtn.dataset.openMember); return; }
+        const scBtn = e.target.closest('.gift-scene-btn');
+        if (scBtn && scBtn.dataset.scene) playGiftScene(scBtn.dataset.scene);
+      });
+      document.getElementById('messagesContainer').addEventListener('click', e => {
+        const animBtn = e.target.closest('.gift-anim-trigger');
+        if (animBtn && animBtn.dataset.scene) playGiftScene(animBtn.dataset.scene);
+      });
+
+      // Close Modals
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+        });
+      });
+    }
+
+    // =========================================================
+    // 10. INIT
+    // =========================================================
+
+    // =========================================================
+    // 11. UPGRADER (4 -> 50% -> 2x) & SPECIAL GIFT SCENES
+    // =========================================================
+    let upgraderSelectedUids = [];
+
+    function openUpgraderModal() {
+      upgraderSelectedUids = [];
+      document.getElementById('upgraderResultBox').classList.add('hidden');
+      renderUpgraderUI();
+      document.getElementById('upgraderModal').classList.remove('hidden');
+    }
+
+    function renderUpgraderUI() {
+      const me = getCurrentUser();
+      const myGifts = (me.gifts || []).filter(g => !g.converted);
+      const slotsEl = document.getElementById('upgraderSlots');
+      const invEl = document.getElementById('upgraderInventoryGrid');
+
+      let sumPrice = 0;
+      const slotHtml = [];
+      for (let i = 0; i < 4; i++) {
+        const uid = upgraderSelectedUids[i];
+        const rg = uid ? myGifts.find(x => x.uid === uid) : null;
+        if (rg) {
+          const g = findGiftById(rg.giftId);
+          const p = rg.customPrice || g.price;
+          sumPrice += p;
+          slotHtml.push(`
+            <button type="button" data-unselect-uid="${uid}" class="upgrader-unselect rounded-xl bg-gradient-to-br ${g.bg} border border-purple-500 p-2 flex flex-col items-center text-center cursor-pointer">
+              <div class="scale-75 -my-1">${renderGiftIcon(g, 'text-2xl')}</div>
+              <div class="text-[10px] font-semibold truncate w-full">${escapeHtml(g.name)}</div>
+              <div class="text-[10px] text-amber-400">⭐ ${p}</div>
+            </button>
+          `);
+        } else {
+          slotHtml.push(`
+            <div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 h-20 flex items-center justify-center text-xs text-slate-400">
+              Слот ${i + 1}
+            </div>
+          `);
+        }
+      }
+      slotsEl.innerHTML = slotHtml.join('');
+
+      const targetPrice = sumPrice * 2;
+      document.getElementById('upgraderSumPrice').textContent = `${sumPrice.toLocaleString('ru-RU')} ⭐`;
+      document.getElementById('upgraderTargetPrice').textContent = `${targetPrice.toLocaleString('ru-RU')} ⭐`;
+
+      const runBtn = document.getElementById('runUpgradeBtn');
+      if (upgraderSelectedUids.length === 4) {
+        runBtn.disabled = false;
+        runBtn.textContent = `Объединить 4 подарка (шанс 50% → ⭐ ${targetPrice.toLocaleString('ru-RU')})`;
+      } else {
+        runBtn.disabled = true;
+        runBtn.textContent = `Выберите ещё ${4 - upgraderSelectedUids.length} подарка`;
+      }
+
+      if (!myGifts.length) {
+        invEl.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-400">У вас нет подарков. Купите 4 подарка в магазине (можно себе)!</div>`;
+      } else {
+        invEl.innerHTML = myGifts.map(rg => {
+          const g = findGiftById(rg.giftId);
+          const p = rg.customPrice || g.price;
+          const selected = upgraderSelectedUids.includes(rg.uid);
+          return `
+            <button type="button" data-pick-uid="${rg.uid}" class="upgrader-pick rounded-xl border p-2 flex flex-col items-center text-center cursor-pointer transition ${selected ? 'border-purple-500 bg-purple-500/20' : 'border-slate-200 dark:border-tg-border bg-slate-50 dark:bg-tg-bg hover:border-purple-400'}">
+              <div class="scale-75 -my-1">${renderGiftIcon(g, 'text-2xl')}</div>
+              <div class="text-[10px] font-medium truncate w-full">${escapeHtml(g.name)}</div>
+              <div class="text-[10px] text-amber-500">⭐ ${p}</div>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function executeGiftUpgrade() {
+      if (upgraderSelectedUids.length !== 4) return;
+      const me = getCurrentUser();
+      let sumPrice = 0;
+      upgraderSelectedUids.forEach(uid => {
+        const rg = (me.gifts || []).find(g => g.uid === uid);
+        if (rg) {
+          const g = findGiftById(rg.giftId);
+          sumPrice += (rg.customPrice || g.price);
+        }
+      });
+      const rewardPrice = sumPrice * 2;
+
+      // Consume the 4 gifts
+      me.gifts = (me.gifts || []).filter(g => !upgraderSelectedUids.includes(g.uid));
+      upgraderSelectedUids = [];
+
+      const resultBox = document.getElementById('upgraderResultBox');
+      resultBox.classList.remove('hidden');
+
+      const won = Math.random() < 0.5;
+      if (won) {
+        const pool = [...UPGRADER_GIFTS, findGiftById('g_pickles_jar'), findGiftById('g_watched_laptop')];
+        const prize = pool[Math.floor(Math.random() * pool.length)];
+        me.gifts.unshift({
+          uid: 'rg_up_' + Date.now(),
+          giftId: prize.id,
+          customPrice: rewardPrice,
+          fromId: me.id,
+          fromName: 'Апгрейдер ⚗️',
+          anon: false,
+          note: `Успешный апгрейд (×2)! Цена: ${rewardPrice} ⭐`,
+          date: 'Сегодня',
+          pinned: true,
+          converted: false,
+          resalePrice: null
+        });
+        resultBox.className = 'rounded-2xl p-4 text-center border border-emerald-500/50 bg-emerald-500/15';
+        resultBox.innerHTML = `
+          <div class="mb-2 gift-pop">${renderGiftIcon(prize, 'text-5xl')}</div>
+          <div class="font-bold text-sm text-emerald-400">УСПЕХ (50%)! Получен эксклюзив:</div>
+          <div class="font-semibold text-sm mt-0.5">${escapeHtml(prize.name)}</div>
+          <div class="text-xs text-amber-400 mt-1">Стоимость: ⭐ ${rewardPrice.toLocaleString('ru-RU')}</div>
+        `;
+        fireConfetti();
+        showToast(`Апгрейд успешен! Получен «${prize.name}»!`, '⚗️');
+      } else {
+        resultBox.className = 'rounded-2xl p-4 text-center border border-rose-500/50 bg-rose-500/15';
+        resultBox.innerHTML = `
+          <div class="text-3xl mb-1">💨</div>
+          <div class="font-bold text-sm text-rose-400">Не повезло (50%)</div>
+          <div class="text-xs text-slate-300 mt-1">Четыре подарка сгорели в апгрейдере. Попробуйте ещё раз!</div>
+        `;
+        showToast('Апгрейд не сработал — подарки сгорели', '💨');
+      }
+
+      saveState();
+      renderUpgraderUI();
+    }
+
+    let activeSceneTimers = [];
+    let currentSceneType = null;
+
+    function playGiftScene(sceneType) {
+      currentSceneType = sceneType;
+      activeSceneTimers.forEach(t => clearTimeout(t));
+      activeSceneTimers = [];
+
+      const modal = document.getElementById('giftSceneModal');
+      const title = document.getElementById('giftSceneTitle');
+      const stage = document.getElementById('giftSceneStage');
+      const cap = document.getElementById('giftSceneCaption');
+      modal.classList.remove('hidden');
+
+      if (sceneType === 'jar') {
+        title.textContent = '🥒 Банка с засоленными помидорчиками';
+        const steps = [
+          { delay: 0, text: 'Банка стоит закрытая с рассолом и помидорчиками...', html: `<div class="text-center"><div class="text-6xl">🫙</div><div class="text-xs text-emerald-400 mt-2">🍅🍅🥒</div></div>` },
+          { delay: 900, text: 'Крышка открывается! Пахнет укропом...', html: `<div class="text-center"><div class="text-xs text-amber-300 -mb-2 animate-bounce">🔴 крышка открыта</div><div class="text-6xl mt-2">🫙</div></div>` },
+          { delay: 1900, text: 'Из банки достаётся хрустящий огурчик!', html: `<div class="text-center"><div class="text-5xl animate-bounce">🥒</div><div class="text-3xl opacity-70 mt-1">🫙</div></div>` },
+          { delay: 3000, text: 'Хрум! Огурчик съедают по кусочку...', html: `<div class="text-center"><div class="text-5xl gift-pop">😋 🥒 💨</div><div class="text-xs text-amber-300 mt-2">Хрум-хрум!</div></div>` },
+          { delay: 4200, text: 'Огурчик съеден, банка плотно закрывается!', html: `<div class="text-center"><div class="text-6xl">🫙</div><div class="text-xs text-emerald-400 mt-2">Закрыто 🔒</div></div>` }
+        ];
+        steps.forEach(st => {
+          activeSceneTimers.push(setTimeout(() => {
+            stage.innerHTML = st.html;
+            cap.textContent = st.text;
+          }, st.delay));
+        });
+      } else if (sceneType === 'laptop') {
+        title.textContent = '💻 NFT-подарок: Взломанный ноутбук';
+        const steps = [
+          { delay: 0, text: 'Ноутбук открывается, загорается синий экран...', html: `
+            <div class="flex flex-col items-center">
+              <div class="w-44 h-28 rounded-t-xl bg-blue-950 border-2 border-slate-500 flex items-center justify-center shadow-lg">
+                <div class="w-36 h-20 bg-blue-600/30 rounded border border-blue-400/50 animate-pulse"></div>
+              </div>
+              <div class="w-52 h-4 bg-slate-600 rounded-b-lg"></div>
+            </div>` },
+          { delay: 950, text: 'Клавиатура печатает, по экрану бегут синие строчки...', html: `
+            <div class="flex flex-col items-center">
+              <div class="w-44 h-28 rounded-t-xl bg-slate-950 border-2 border-blue-500 p-2 font-mono text-[10px] leading-tight text-sky-400 overflow-hidden shadow-lg">
+                <div class="animate-pulse">&gt; init_breach()...<br/>&gt; 0x7F9A blue_stream<br/>&gt; bypass_firewall()<br/>&gt; cam_access: OK<span class="animate-ping">_</span></div>
+              </div>
+              <div class="w-52 h-5 bg-slate-700 rounded-b-lg flex items-center justify-center gap-1 px-2">
+                <span class="w-3 h-1.5 bg-sky-400 rounded animate-ping"></span>
+                <span class="w-4 h-1.5 bg-slate-400 rounded"></span>
+                <span class="w-3 h-1.5 bg-sky-400 rounded animate-bounce"></span>
+                <span class="w-4 h-1.5 bg-slate-400 rounded"></span>
+              </div>
+            </div>` },
+          { delay: 2300, text: 'Резко появляется красный глаз и надпись: «Вас заметили»!', html: `
+            <div class="flex flex-col items-center">
+              <div class="w-44 h-28 rounded-t-xl bg-black border-2 border-red-600 flex flex-col items-center justify-center shadow-[0_0_25px_rgba(239,68,68,0.6)]">
+                <svg viewBox="0 0 64 36" class="w-20 h-11 animate-pulse">
+                  <path d="M4 18 Q32 -4 60 18 Q32 40 4 18 Z" fill="#450a0a" stroke="#ef4444" stroke-width="2.5"/>
+                  <circle cx="32" cy="18" r="9" fill="#ef4444"/>
+                  <circle cx="32" cy="18" r="4" fill="#000"/>
+                </svg>
+                <div class="text-xs font-extrabold text-red-500 tracking-wider uppercase mt-1">Вас заметили</div>
+              </div>
+              <div class="w-52 h-4 bg-slate-700 rounded-b-lg"></div>
+            </div>` },
+          { delay: 3700, text: 'Ноутбук резко хлопает!', html: `
+            <div class="flex flex-col items-center justify-center">
+              <div class="w-52 h-6 bg-slate-600 border-t-4 border-slate-400 rounded-lg shadow-xl"></div>
+              <div class="text-xs font-bold text-slate-300 mt-2">*ХЛОП!*</div>
+            </div>` },
+          { delay: 4550, text: 'Молоток разбивает ноутбук вдребезги!', html: `
+            <div class="text-center gift-pop">
+              <div class="text-6xl">🔨💥💻</div>
+              <div class="text-xs text-rose-400 font-bold mt-2">ТРЕСЬ! Ноутбук разбит!</div>
+            </div>` }
+        ];
+        steps.forEach(st => {
+          activeSceneTimers.push(setTimeout(() => {
+            stage.innerHTML = st.html;
+            cap.textContent = st.text;
+          }, st.delay));
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      renderHeader();
+      renderChatList();
+      renderActiveChat();
+      bindEvents();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
