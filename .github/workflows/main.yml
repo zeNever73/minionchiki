@@ -44,6 +44,17 @@ jobs:
           open(p, 'w').write(s)
           PY
 
+      - name: Set Android App Icon
+        if: hashFiles('mobile-app/app_icon.png') != ''
+        run: |
+          rm -rf mobile-app/android/app/src/main/res/mipmap-anydpi-v26
+          for dir in mobile-app/android/app/src/main/res/mipmap-*; do
+            [ -d "$dir" ] || continue
+            cp mobile-app/app_icon.png "$dir/ic_launcher.png"
+            cp mobile-app/app_icon.png "$dir/ic_launcher_round.png"
+            cp mobile-app/app_icon.png "$dir/ic_launcher_foreground.png"
+          done
+
       - name: Build Debug APK
         working-directory: mobile-app/android
         run: ./gradlew assembleDebug
