@@ -1,0 +1,55 @@
+name: Build Minionchiki Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor & Generate Android Project
+        working-directory: mobile-app
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Add Camera & Microphone Permissions
+        working-directory: mobile-app/android/app/src/main
+        run: |
+          python3 - << 'PY'
+          p = 'AndroidManifest.xml'
+          s = open(p).read()
+          perms = '''    <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'''
+          if 'android.permission.CAMERA' not in s:
+              s = s.replace('<application', perms + '\n    <application', 1)
+          open(p, 'w').write(s)
+          PY
+
+      - name: Build Debug APK
+        working-directory: mobile-app/android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: minionchiki-android-apk
+          path: mobile-app/android/app/build/outputs/apk/debug/app-debug.apk
