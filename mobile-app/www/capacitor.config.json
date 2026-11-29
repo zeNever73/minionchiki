@@ -1,0 +1,8 @@
+{
+  "appId": "com.minionchiki.messenger",
+  "appName": "Миньончики",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
